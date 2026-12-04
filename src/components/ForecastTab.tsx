@@ -317,7 +317,7 @@ function StationForecast({ station }: { station: string }) {
       }
     }
 
-    void fetchForecast();
+    fetchForecast();
     return () => {
       active = false;
     };

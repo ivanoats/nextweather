@@ -284,7 +284,7 @@ export default function Home() {
       }
     }
 
-    void fetchData();
+    fetchData();
     return () => {
       active = false;
     };
