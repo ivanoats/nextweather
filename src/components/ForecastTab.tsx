@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Box,
   Flex,
@@ -145,7 +145,7 @@ function WindSparkline({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
               borderRadius: 8,
               border: '1px solid #e2e8f0',
             }}
-            formatter={(value?: number) => [`${value ?? 0} mph`, 'Wind']}
+            formatter={(value) => [`${value ?? 0} mph`, 'Wind']}
             labelFormatter={(label) => label ?? ''}
           />
           <Area
@@ -259,61 +259,76 @@ function ForecastRow({
 
 /** Forecast tab showing hourly wind forecast from NWS (HRRR-based) */
 export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
+  return <StationForecast key={station} station={station} />;
+}
+
+function StationForecast({ station }: { station: string }) {
   const [data, setData] = useState<ForecastData | null>(null);
   const [currentConditions, setCurrentConditions] =
     useState<CurrentConditions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchForecast = useCallback(async () => {
-    try {
-      setError(null);
-      setLoading(true);
-      setCurrentConditions(null); // Reset to avoid stale data
-
-      // Fetch both forecast and current conditions in parallel
-      const [forecastRes, currentRes] = await Promise.allSettled([
-        fetch(`/api/forecast?${new URLSearchParams({ station })}`),
-        fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
-      ]);
-
-      // Handle forecast response
-      if (forecastRes.status === 'fulfilled' && forecastRes.value.ok) {
-        const json: ForecastData = await forecastRes.value.json();
-        setData(json);
-      } else if (forecastRes.status === 'fulfilled') {
-        throw new Error(
-          `Failed to fetch forecast (${forecastRes.value.status})`
-        );
-      } else {
-        const errorMsg =
-          forecastRes.reason instanceof Error
-            ? forecastRes.reason.message
-            : String(forecastRes.reason);
-        throw new Error(
-          `Failed to fetch forecast: ${errorMsg || 'Network error'}`
-        );
-      }
-
-      // Handle current conditions (non-critical, can fail silently)
-      if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
-        const json = await currentRes.value.json();
-        setCurrentConditions({
-          windSpeed: json.windSpeed,
-          windGust: json.windGust,
-          windDirection: json.windDirection,
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, [station]);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
-    fetchForecast();
-  }, [fetchForecast]);
+    let active = true;
+    async function fetchForecast() {
+      try {
+        // Fetch both forecast and current conditions in parallel
+        const [forecastRes, currentRes] = await Promise.allSettled([
+          fetch(`/api/forecast?${new URLSearchParams({ station })}`),
+          fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
+        ]);
+
+        // Handle forecast response
+        if (forecastRes.status === 'fulfilled' && forecastRes.value.ok) {
+          const json: ForecastData = await forecastRes.value.json();
+          if (active) setData(json);
+        } else if (forecastRes.status === 'fulfilled') {
+          throw new Error(
+            `Failed to fetch forecast (${forecastRes.value.status})`
+          );
+        } else {
+          const errorMsg =
+            forecastRes.reason instanceof Error
+              ? forecastRes.reason.message
+              : String(forecastRes.reason);
+          throw new Error(
+            `Failed to fetch forecast: ${errorMsg || 'Network error'}`
+          );
+        }
+
+        // Handle current conditions (non-critical, can fail silently)
+        if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
+          const json = await currentRes.value.json();
+          if (!active) return;
+          setCurrentConditions({
+            windSpeed: json.windSpeed,
+            windGust: json.windGust,
+            windDirection: json.windDirection,
+          });
+        }
+      } catch (err) {
+        if (active)
+          setError(err instanceof Error ? err.message : 'Unknown error');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void fetchForecast();
+    return () => {
+      active = false;
+    };
+  }, [station, refreshCount]);
+
+  function refreshForecast() {
+    setError(null);
+    setLoading(true);
+    setCurrentConditions(null);
+    setRefreshCount((count) => count + 1);
+  }
 
   return (
     <MotionBox
@@ -339,7 +354,7 @@ export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
                 fontSize="sm"
                 fontWeight="600"
                 color="blue.500"
-                onClick={fetchForecast}
+                onClick={refreshForecast}
                 cursor="pointer"
                 aria-label="Refresh forecast"
                 _hover={{ color: 'blue.600' }}
@@ -393,7 +408,7 @@ export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
                   fontSize="sm"
                   fontWeight="600"
                   color="blue.500"
-                  onClick={fetchForecast}
+                  onClick={refreshForecast}
                   cursor="pointer"
                   _focusVisible={{
                     outline: '2px solid',

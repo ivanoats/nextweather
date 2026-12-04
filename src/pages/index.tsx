@@ -259,33 +259,48 @@ export default function Home() {
   const [station, setStation] = useState('WPOW1');
   const [tideStation, setTideStation] = useState('9447130');
 
-  const fetchData = useCallback(async () => {
-    try {
-      setError(null);
-      const params = new URLSearchParams({ station, tideStation });
-      const res = await fetch(`/api/nbdc?${params.toString()}`);
-      if (!res.ok) throw new Error(`Failed to fetch data (${res.status})`);
-      const json: Observations = await res.json();
-      setData(json);
-      setLastUpdated(new Date());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, [station, tideStation]);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const refreshData = useCallback(() => {
+    setError(null);
+    setRefreshCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, REFRESH_INTERVAL_MS);
+    let active = true;
+    async function fetchData() {
+      try {
+        const params = new URLSearchParams({ station, tideStation });
+        const res = await fetch(`/api/nbdc?${params.toString()}`);
+        if (!res.ok) throw new Error(`Failed to fetch data (${res.status})`);
+        const json: Observations = await res.json();
+        if (!active) return;
+        setData(json);
+        setLastUpdated(new Date());
+      } catch (err) {
+        if (active)
+          setError(err instanceof Error ? err.message : 'Unknown error');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void fetchData();
+    return () => {
+      active = false;
+    };
+  }, [station, tideStation, refreshCount]);
+
+  useEffect(() => {
+    const interval = setInterval(refreshData, REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [fetchData]);
+  }, [refreshData, station, tideStation]);
 
   function handleApplyCustom(newStation: string, newTideStation: string) {
     setStation(newStation);
     setTideStation(newTideStation);
     setData(null);
     setLoading(true);
+    refreshData();
     setActiveTab('conditions');
   }
 
@@ -409,7 +424,7 @@ export default function Home() {
                       fontSize="sm"
                       fontWeight="600"
                       color="blue.500"
-                      onClick={fetchData}
+                      onClick={refreshData}
                       cursor="pointer"
                     >
                       Try again
@@ -577,7 +592,7 @@ export default function Home() {
                         fontSize="sm"
                         fontWeight="600"
                         color="blue.500"
-                        onClick={fetchData}
+                        onClick={refreshData}
                         cursor="pointer"
                         _hover={{ color: 'blue.600' }}
                       >
