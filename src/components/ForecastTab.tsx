@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Box,
   Flex,
@@ -259,64 +259,73 @@ function ForecastRow({
 
 /** Forecast tab showing hourly wind forecast from NWS (HRRR-based) */
 export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
+  return <StationForecast key={station} station={station} />;
+}
+
+function StationForecast({ station }: { readonly station: string }) {
   const [data, setData] = useState<ForecastData | null>(null);
   const [currentConditions, setCurrentConditions] =
     useState<CurrentConditions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchForecast = useCallback(async () => {
-    try {
-      setError(null);
-      setLoading(true);
-      setCurrentConditions(null); // Reset to avoid stale data
+  const [refreshCount, setRefreshCount] = useState(0);
 
+  useEffect(() => {
+    let active = true;
+    async function fetchForecast() {
       // Fetch both forecast and current conditions in parallel
       const [forecastRes, currentRes] = await Promise.allSettled([
         fetch(`/api/forecast?${new URLSearchParams({ station })}`),
         fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
       ]);
 
-      // Handle forecast response
-      if (forecastRes.status === 'fulfilled' && forecastRes.value.ok) {
-        const json: ForecastData = await forecastRes.value.json();
-        setData(json);
-      } else if (forecastRes.status === 'fulfilled') {
+      if (forecastRes.status === 'rejected') {
+        const reason = forecastRes.reason;
+        const message =
+          reason instanceof Error ? reason.message : String(reason);
+        throw new Error(
+          `Failed to fetch forecast: ${message || 'Network error'}`
+        );
+      }
+      if (!forecastRes.value.ok) {
         throw new Error(
           `Failed to fetch forecast (${forecastRes.value.status})`
         );
-      } else {
-        const errorMsg =
-          forecastRes.reason instanceof Error
-            ? forecastRes.reason.message
-            : String(forecastRes.reason);
-        throw new Error(
-          `Failed to fetch forecast: ${errorMsg || 'Network error'}`
-        );
       }
+      const forecast: ForecastData = await forecastRes.value.json();
+      if (!active) return;
+      setData(forecast);
 
       // Handle current conditions (non-critical, can fail silently)
       if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
         const json = await currentRes.value.json();
+        if (!active) return;
         setCurrentConditions({
           windSpeed: json.windSpeed,
           windGust: json.windGust,
           windDirection: json.windDirection,
         });
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
       setLoading(false);
     }
-  }, [station]);
 
-  useEffect(() => {
-    // IIFE avoids triggering react-hooks/set-state-in-effect for the async fetch
-    void (async () => {
-      await fetchForecast();
-    })();
-  }, [fetchForecast]);
+    fetchForecast().catch((err: unknown) => {
+      if (!active) return;
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [station, refreshCount]);
+
+  function refreshForecast() {
+    setError(null);
+    setLoading(true);
+    setCurrentConditions(null);
+    setRefreshCount((count) => count + 1);
+  }
 
   return (
     <MotionBox
@@ -342,7 +351,7 @@ export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
                 fontSize="sm"
                 fontWeight="600"
                 color="blue.500"
-                onClick={fetchForecast}
+                onClick={refreshForecast}
                 cursor="pointer"
                 aria-label="Refresh forecast"
                 _hover={{ color: 'blue.600' }}
@@ -396,7 +405,7 @@ export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
                   fontSize="sm"
                   fontWeight="600"
                   color="blue.500"
-                  onClick={fetchForecast}
+                  onClick={refreshForecast}
                   cursor="pointer"
                   _focusVisible={{
                     outline: '2px solid',
