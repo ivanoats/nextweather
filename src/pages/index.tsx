@@ -268,23 +268,21 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     async function fetchData() {
-      try {
-        const params = new URLSearchParams({ station, tideStation });
-        const res = await fetch(`/api/nbdc?${params.toString()}`);
-        if (!res.ok) throw new Error(`Failed to fetch data (${res.status})`);
-        const json: Observations = await res.json();
-        if (!active) return;
-        setData(json);
-        setLastUpdated(new Date());
-      } catch (err) {
-        if (active)
-          setError(err instanceof Error ? err.message : 'Unknown error');
-      } finally {
-        if (active) setLoading(false);
-      }
+      const params = new URLSearchParams({ station, tideStation });
+      const res = await fetch(`/api/nbdc?${params.toString()}`);
+      if (!res.ok) throw new Error(`Failed to fetch data (${res.status})`);
+      const json: Observations = await res.json();
+      if (!active) return;
+      setData(json);
+      setLastUpdated(new Date());
+      setLoading(false);
     }
 
-    fetchData();
+    fetchData().catch((err: unknown) => {
+      if (!active) return;
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      setLoading(false);
+    });
     return () => {
       active = false;
     };

@@ -262,7 +262,7 @@ export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
   return <StationForecast key={station} station={station} />;
 }
 
-function StationForecast({ station }: { station: string }) {
+function StationForecast({ station }: { readonly station: string }) {
   const [data, setData] = useState<ForecastData | null>(null);
   const [currentConditions, setCurrentConditions] =
     useState<CurrentConditions | null>(null);
@@ -274,50 +274,47 @@ function StationForecast({ station }: { station: string }) {
   useEffect(() => {
     let active = true;
     async function fetchForecast() {
-      try {
-        // Fetch both forecast and current conditions in parallel
-        const [forecastRes, currentRes] = await Promise.allSettled([
-          fetch(`/api/forecast?${new URLSearchParams({ station })}`),
-          fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
-        ]);
+      // Fetch both forecast and current conditions in parallel
+      const [forecastRes, currentRes] = await Promise.allSettled([
+        fetch(`/api/forecast?${new URLSearchParams({ station })}`),
+        fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
+      ]);
 
-        // Handle forecast response
-        if (forecastRes.status === 'fulfilled' && forecastRes.value.ok) {
-          const json: ForecastData = await forecastRes.value.json();
-          if (active) setData(json);
-        } else if (forecastRes.status === 'fulfilled') {
-          throw new Error(
-            `Failed to fetch forecast (${forecastRes.value.status})`
-          );
-        } else {
-          const errorMsg =
-            forecastRes.reason instanceof Error
-              ? forecastRes.reason.message
-              : String(forecastRes.reason);
-          throw new Error(
-            `Failed to fetch forecast: ${errorMsg || 'Network error'}`
-          );
-        }
-
-        // Handle current conditions (non-critical, can fail silently)
-        if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
-          const json = await currentRes.value.json();
-          if (!active) return;
-          setCurrentConditions({
-            windSpeed: json.windSpeed,
-            windGust: json.windGust,
-            windDirection: json.windDirection,
-          });
-        }
-      } catch (err) {
-        if (active)
-          setError(err instanceof Error ? err.message : 'Unknown error');
-      } finally {
-        if (active) setLoading(false);
+      if (forecastRes.status === 'rejected') {
+        const reason = forecastRes.reason;
+        const message =
+          reason instanceof Error ? reason.message : String(reason);
+        throw new Error(
+          `Failed to fetch forecast: ${message || 'Network error'}`
+        );
       }
+      if (!forecastRes.value.ok) {
+        throw new Error(
+          `Failed to fetch forecast (${forecastRes.value.status})`
+        );
+      }
+      const forecast: ForecastData = await forecastRes.value.json();
+      if (!active) return;
+      setData(forecast);
+
+      // Handle current conditions (non-critical, can fail silently)
+      if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
+        const json = await currentRes.value.json();
+        if (!active) return;
+        setCurrentConditions({
+          windSpeed: json.windSpeed,
+          windGust: json.windGust,
+          windDirection: json.windDirection,
+        });
+      }
+      setLoading(false);
     }
 
-    fetchForecast();
+    fetchForecast().catch((err: unknown) => {
+      if (!active) return;
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
