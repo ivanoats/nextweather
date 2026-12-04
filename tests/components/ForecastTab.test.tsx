@@ -180,45 +180,26 @@ describe('ForecastTab', () => {
   });
 
   it('displays various weather icons based on forecast', async () => {
+    const firstPeriod = mockFetchResponse.periods[0];
+    const start = Date.parse(firstPeriod.startTime);
+    const hour = 60 * 60 * 1000;
     const forecastWithRain = {
       ...mockFetchResponse,
       periods: [
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Light Rain',
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Thunderstorms',
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Snow Showers',
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Foggy',
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Cloudy',
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Partly Sunny',
-          isDaytime: true,
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Clear',
-          isDaytime: true,
-        },
-        {
-          ...mockFetchResponse.periods[0],
-          shortForecast: 'Clear',
-          isDaytime: false,
-        },
-      ],
+        { shortForecast: 'Light Rain' },
+        { shortForecast: 'Thunderstorms' },
+        { shortForecast: 'Snow Showers' },
+        { shortForecast: 'Foggy' },
+        { shortForecast: 'Cloudy' },
+        { shortForecast: 'Partly Sunny', isDaytime: true },
+        { shortForecast: 'Clear', isDaytime: true },
+        { shortForecast: 'Clear', isDaytime: false },
+      ].map((weather, index) => ({
+        ...firstPeriod,
+        ...weather,
+        startTime: new Date(start + index * hour).toISOString(),
+        endTime: new Date(start + (index + 1) * hour).toISOString(),
+      })),
     };
 
     globalThis.fetch = jest.fn((url) => {
