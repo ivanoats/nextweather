@@ -10,7 +10,7 @@
     "prepare": "husky",
     "commit": "cz",
     "lint": "eslint .",
-    "lint:md": "markdownlint-cli2 \"**/*.md\" \"!node_modules\"",
+    "lint:md": "markdownlint-cli2 \"**/*.md\" \"!node_modules\" \"!.next\"",
     "lint-staged": "lint-staged",
     "type-check": "tsc --noEmit",
     "storybook": "storybook dev -p 6006",
@@ -23,7 +23,6 @@
     "axios": "^1.13.5",
     "csv": "^6.4.1",
     "csv-parse": "^6.1.0",
-    "cypress": "^15.10.0",
     "framer-motion": "^12.34.0",
     "next": "16.1.6",
     "next-cli": "^1.0.0",
@@ -74,6 +73,14 @@
     "commitizen": {
       "path": "./node_modules/cz-conventional-changelog"
     }
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "core-js": false,
+    "core-js-pure": false,
+    "esbuild@0.28.2": true,
+    "fsevents": false,
+    "sharp@0.34.5": true
   },
   "overrides": {
     "@types/react": "19.2.14"
