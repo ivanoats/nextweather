@@ -50,3 +50,4 @@ buildlog.txt
 # TypeScript build info
 tsconfig.tsbuildinfo
 
+/styled-system/

@@ -32,6 +32,6 @@ module.exports = {
 
   // Optimize bundle splitting
   experimental: {
-    optimizePackageImports: ['@chakra-ui/react', 'framer-motion', 'recharts'],
+    optimizePackageImports: ['framer-motion', 'recharts'],
   },
 };

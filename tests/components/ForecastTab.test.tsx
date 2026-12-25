@@ -2,7 +2,6 @@
  * @jest-environment jsdom
  */
 import { render, screen } from '@testing-library/react';
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
 import ForecastTab from 'src/components/ForecastTab';
 
 // Mock fetch
@@ -43,11 +42,7 @@ const mockCurrentConditions = {
 };
 
 function renderForecastTab(station = 'WPOW1') {
-  return render(
-    <ChakraProvider value={defaultSystem}>
-      <ForecastTab station={station} />
-    </ChakraProvider>
-  );
+  return render(<ForecastTab station={station} />);
 }
 
 describe('ForecastTab', () => {
@@ -59,7 +54,7 @@ describe('ForecastTab', () => {
     globalThis.fetch = jest.fn(() => new Promise(() => {})) as jest.Mock;
     renderForecastTab();
 
-    expect(screen.getByText('Fetching forecast…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Fetching forecast…');
   });
 
   it('displays forecast data after loading', async () => {
@@ -82,6 +77,10 @@ describe('ForecastTab', () => {
     renderForecastTab();
 
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
+    expect(
+      (await screen.findAllByRole('list', { name: /Forecast for/ }))[0]
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(await screen.findByText('10 mph')).toBeInTheDocument();
     expect(await screen.findByText('S')).toBeInTheDocument();
     expect(await screen.findByText('Partly Cloudy')).toBeInTheDocument();

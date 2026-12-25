@@ -1,13 +1,11 @@
-// import '../styles/globals.css'
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { AppProps } from "next/app"
+import type { AppProps } from 'next/app';
+import { MotionConfig } from 'framer-motion';
+import '../../styles/globals.css';
 
-function MyApp({ Component, pageProps }: AppProps ) {
+export default function MyApp({ Component, pageProps }: AppProps) {
   return (
-    <ChakraProvider value={defaultSystem}>
+    <MotionConfig reducedMotion="user">
       <Component {...pageProps} />
-    </ChakraProvider>
-  )
+    </MotionConfig>
+  );
 }
-
-export default MyApp
