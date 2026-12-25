@@ -26,12 +26,11 @@ ui:
 
 configuration:
   - changed-files:
-    - any-glob-to-any-file: [
-      '.github/**/*',
-      '*.config.js',
-      '*.config.ts',
-      'tsconfig.json',
-      '.eslintrc*',
-      '.prettierrc*',
-      'netlify.toml'
-    ]
+    - any-glob-to-any-file:
+        - '.github/**/*'
+        - '*.config.js'
+        - '*.config.ts'
+        - 'tsconfig.json'
+        - '.eslintrc*'
+        - '.prettierrc*'
+        - 'netlify.toml'
