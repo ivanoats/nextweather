@@ -1,0 +1,13 @@
+:root {
+  --instrument-gap: 1.5rem;
+  --instrument-pad: 1.75rem;
+  --instrument-rule: 1px solid var(--colors-border);
+  --station-paper: #fff;
+  --reading-small: 0.875rem;
+}
+@media (max-width: 40rem) {
+  :root {
+    --instrument-gap: 0.875rem;
+    --instrument-pad: 1rem;
+  }
+}

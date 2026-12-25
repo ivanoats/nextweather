@@ -49,6 +49,29 @@ describe('Home page', () => {
     ).toEqual(['3.21 ft', ...upcomingTides]);
   });
 
+  it('plots the lower low below zero and lists its Pacific time', async () => {
+    const tideEvents = [
+      { at: Date.parse('2026-12-25T14:40Z'), height: '12.926', type: 'H' },
+      { at: Date.parse('2026-12-25T19:54Z'), height: '8.088', type: 'L' },
+      { at: Date.parse('2026-12-26T00:30Z'), height: '11.437', type: 'H' },
+      { at: Date.parse('2026-12-26T08:15Z'), height: '-1.2', type: 'L' },
+    ];
+    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...mockObservations, tideEvents }),
+    });
+    renderHome();
+    const datum = await screen.findByText('0 ft');
+    const mark = screen.getByText('-1.2').parentElement!;
+    expect(parseFloat(mark.style.top)).toBeGreaterThan(
+      parseFloat(datum.style.top)
+    );
+    expect(screen.getByText('12:15 AM PST').closest('dd')).toHaveTextContent(
+      '12/26/2026 12:15 AM PST -1.2 ft'
+    );
+    expect(screen.getAllByText('Low')).toHaveLength(2);
+  });
+
   it('refreshes at the next tide even after an intervening poll', async () => {
     const nextTideAt = Date.now() + 330000;
     const initial = {

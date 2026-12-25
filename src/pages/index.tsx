@@ -5,8 +5,8 @@ import Image from 'next/image';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { card, button, spinner } from '../../styled-system/recipes';
-import { stack, row, label, hint, feedback } from '../components/weatherStyles';
-import { motion } from 'framer-motion';
+import { row, hint, feedback } from '../components/weatherStyles';
+import TideChart from '../components/TideChart';
 import TabBar, { type TabId } from '../components/TabBar';
 
 function LoadingTab() {
@@ -56,15 +56,26 @@ const WindCompass = memo(function WindCompass({
   if (direction === undefined) return null;
   return (
     <div className={css({ flexShrink: 0, color: 'ink.muted' })}>
-      <svg viewBox="0 0 100 100" width="80" height="80">
+      <svg aria-hidden="true" viewBox="0 0 100 100" width="80" height="80">
         <circle
           cx="50"
           cy="50"
           r="49"
           fill="none"
           stroke="var(--colors-border-control)"
-          strokeWidth="2"
+          strokeWidth="0.8"
         />
+        {Array.from({ length: 36 }, (_, i) => i * 10)
+          .filter((angle) => angle % 90 !== 0)
+          .map((angle) => (
+            <path
+              key={angle}
+              transform={`rotate(${angle} 50 50)`}
+              d={angle % 30 === 0 ? 'M50 2v6' : 'M50 2v3'}
+              stroke="currentColor"
+              strokeWidth="0.6"
+            />
+          ))}
         {/* Cardinal labels */}
         <text
           x="50"
@@ -108,7 +119,10 @@ const WindCompass = memo(function WindCompass({
         </text>
         {/* Arrow */}
         <g transform={`rotate(${direction}, 50, 50)`}>
-          <polygon points="50,16 43,54 50,48 57,54" fill="#3b82f6" />
+          <polygon
+            points="50,16 43,54 50,48 57,54"
+            fill="var(--colors-accent)"
+          />
           <polygon
             points="50,84 43,54 50,60 57,54"
             fill="currentColor"
@@ -124,28 +138,19 @@ function DataCard({
   title,
   value,
   unit,
-  delay,
-}: Readonly<{ title: string; value?: number; unit: string; delay: number }>) {
+}: Readonly<{ title: string; value?: number; unit: string }>) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay }}
-      className={card()}
-    >
-      <dt className={label}>{title}</dt>
-      <dd className={css({ mt: '2' })}>
-        <strong
-          className={css({ fontSize: 'displayLg', lineHeight: 'displayLg' })}
-        >
-          {value === undefined ? '—' : Math.round(value)}
-        </strong>
-        {value !== undefined && <span className={hint}> {unit}</span>}
+    <div>
+      <dt>{title}</dt>
+      <dd>
+        <strong>{value === undefined ? '—' : Math.round(value)}</strong>
+        {value !== undefined && <span> {unit}</span>}
       </dd>
-    </motion.div>
+    </div>
   );
 }
 
+const tideLabels = ['Next', '2nd', '3rd', '4th'];
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 export default function Home() {
@@ -253,7 +258,7 @@ export default function Home() {
 
       <main
         className={css({
-          maxWidth: '30rem',
+          maxWidth: activeTab === 'conditions' ? '64rem' : '30rem',
           mx: 'auto',
           px: '4',
           pt: 'calc(env(safe-area-inset-top) + 1.5rem)',
@@ -262,7 +267,7 @@ export default function Home() {
         })}
       >
         {activeTab === 'conditions' && (
-          <div className={stack}>
+          <div className="conditions">
             <header
               className={css({
                 display: 'flex',
@@ -272,9 +277,7 @@ export default function Home() {
             >
               <Image
                 src="/west-point-logo-48w.webp"
-                className={css({
-                  _dark: { background: '#fff', borderRadius: 'full' },
-                })}
+                className="station-logo"
                 alt="west point wind"
                 width={48}
                 height={48}
@@ -306,7 +309,18 @@ export default function Home() {
                   )}
                 </div>
               </div>
+              {data && (
+                <button
+                  className={button({ variant: 'secondary' })}
+                  onClick={refreshData}
+                >
+                  ↻ Refresh
+                </button>
+              )}
             </header>
+            <noscript>
+              Enable JavaScript to load live wind and tide readings.
+            </noscript>
             {loading && !data && (
               <output className={feedback}>
                 <span
@@ -318,7 +332,6 @@ export default function Home() {
             )}
             {error && !data && (
               <div className={cx(card(), feedback)} role="alert">
-                <span className={css({ color: 'critical' })}>⚠</span>
                 <p>{error}</p>
                 <button className={button()} onClick={refreshData}>
                   Try again
@@ -326,136 +339,60 @@ export default function Home() {
               </div>
             )}
             {data && (
-              <>
-                <motion.section
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.3 }}
-                  className={cx(card(), row)}
-                >
-                  <div>
-                    <h2 className={label}>Wind Speed</h2>
-                    <div
-                      className={css({
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '2',
-                        mt: '2',
-                        flexWrap: 'wrap',
-                      })}
-                    >
-                      <strong
-                        className={css({
-                          fontSize: '3.75rem',
-                          lineHeight: '1',
-                          fontWeight: 800,
-                        })}
-                      >
+              <div className="instruments">
+                <section className="wind">
+                  <div className="wind-reading">
+                    <div>
+                      <h2>Wind Speed</h2>
+                      <strong>
                         {data.windSpeed === undefined
                           ? '—'
                           : Math.round(data.windSpeed)}
-                      </strong>
-                      <div>
-                        mph
-                        {data.windDirection !== undefined && (
-                          <p
-                            className={css({
-                              fontWeight: 650,
-                              color: 'accent',
-                              fontSize: 'bodySm',
-                              lineHeight: 'bodySm',
-                            })}
-                          >
-                            {degToCompass(data.windDirection)}{' '}
-                            {data.windDirection}°
-                          </p>
-                        )}
-                      </div>
+                      </strong>{' '}
+                      mph
+                      {data.windDirection !== undefined && (
+                        <p>
+                          {degToCompass(data.windDirection)}{' '}
+                          {data.windDirection}°
+                        </p>
+                      )}
                     </div>
+                    <WindCompass direction={data.windDirection} />
                   </div>
-                  <WindCompass direction={data.windDirection} />
-                </motion.section>
-                <dl
-                  className={css({
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
-                    gap: '3',
-                  })}
-                >
-                  <DataCard
-                    title="Gusts"
-                    value={data.windGust}
-                    unit="mph"
-                    delay={0.05}
-                  />
-                  <DataCard
-                    title="Air Temp"
-                    value={data.airTemp}
-                    unit="°F"
-                    delay={0.1}
-                  />
-                </dl>
-                <motion.section
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.3, delay: 0.15 }}
-                  className={card()}
-                >
-                  <h2 className={label}>Tides</h2>
                   <dl>
-                    {[
-                      ['Current', data.currentTide && `${data.currentTide} ft`],
-                      ...(
+                    <DataCard title="Gusts" value={data.windGust} unit="mph" />
+                    <DataCard title="Air Temp" value={data.airTemp} unit="°F" />
+                  </dl>
+                </section>
+                <section className="tides">
+                  <div className={row}>
+                    <h2>Tides</h2>
+                    <dl className="level">
+                      <dt>Current</dt>
+                      <dd>
+                        {data.currentTide ? `${data.currentTide} ft` : '—'}
+                      </dd>
+                    </dl>
+                  </div>
+                  {data.tideEvents?.length ? (
+                    <TideChart events={data.tideEvents} />
+                  ) : (
+                    <dl className="legacy-tides">
+                      {(
                         data.upcomingTides ?? [
                           data.nextTide,
                           data.nextTideAfter,
                         ]
-                      ).map((value, index) => [
-                        ['Next', '2nd', '3rd', '4th'][index],
-                        value,
-                      ]),
-                    ].map(([title, value], i) => (
-                      <motion.div
-                        key={title}
-                        initial={{ opacity: 0, x: -5 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.2, delay: 0.18 + i * 0.03 }}
-                        className={cx(
-                          row,
-                          css({
-                            pt: '3',
-                            '&:not(:last-child)': {
-                              pb: '3',
-                              borderBottom: '1px solid',
-                              borderBottomColor: 'border',
-                            },
-                          })
-                        )}
-                      >
-                        <dt className={hint}>{title}</dt>
-                        <dd
-                          className={css({
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            textWrap: 'balance',
-                          })}
-                        >
-                          {value || '—'}
-                        </dd>
-                      </motion.div>
-                    ))}
-                  </dl>
-                </motion.section>
-                <button
-                  className={cx(
-                    button({ variant: 'secondary' }),
-                    css({ justifySelf: 'center' })
+                      ).map((value, index) => (
+                        <div key={tideLabels[index]}>
+                          <dt>{tideLabels[index]}</dt>
+                          <dd>{value || '—'}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   )}
-                  onClick={refreshData}
-                >
-                  ↻ Refresh
-                </button>
-              </>
+                </section>
+              </div>
             )}
           </div>
         )}

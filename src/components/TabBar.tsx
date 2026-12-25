@@ -6,14 +6,13 @@ export type TabId = 'conditions' | 'forecast' | 'about' | 'custom';
 interface TabItem {
   id: TabId;
   label: string;
-  icon: string;
 }
 
 const tabs: TabItem[] = [
-  { id: 'conditions', label: 'Conditions', icon: '🌊' },
-  { id: 'forecast', label: 'Forecast', icon: '🌤️' },
-  { id: 'about', label: 'About', icon: 'ℹ️' },
-  { id: 'custom', label: 'Custom', icon: '⚙️' },
+  { id: 'conditions', label: 'Conditions' },
+  { id: 'forecast', label: 'Forecast' },
+  { id: 'about', label: 'About' },
+  { id: 'custom', label: 'Custom' },
 ];
 
 interface TabBarProps {
@@ -41,13 +40,13 @@ export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
         role="tablist"
         className={css({
           display: 'flex',
-          maxWidth: '30rem',
+          maxWidth: '40rem',
           mx: 'auto',
           p: '1',
           gap: '1',
         })}
       >
-        {tabs.map(({ id, label, icon }) => {
+        {tabs.map(({ id, label }) => {
           const selected = id === activeTab;
           return (
             <button
@@ -60,21 +59,16 @@ export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
                 selected ? button() : button({ variant: 'secondary' }),
                 css({
                   flex: '1 1 auto',
-                  flexDirection: 'column',
+                  minWidth: 0,
                   px: '1',
                   gap: '1',
-                  fontSize: 'label',
+                  fontSize: 'bodySm',
                   lineHeight: 'label',
                   letterSpacing: 'normal',
                   borderColor: 'transparent',
                 })
               )}
             >
-              <span
-                className={css({ fontSize: 'displaySm', lineHeight: 'body' })}
-              >
-                {icon}
-              </span>
               {label}
             </button>
           );

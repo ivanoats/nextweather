@@ -41,6 +41,12 @@ describe('/api/nbdc', () => {
       pagesHandler: endpoint,
       test: async ({ fetch }) => {
         const body = await (await fetch()).json();
+        expect(body.tideEvents).toHaveLength(4);
+        expect(body.tideEvents[3]).toEqual({
+          at: Date.parse('2026-12-26T08:15:00Z'),
+          height: '-1.2',
+          type: 'L',
+        });
         expect(body.upcomingTides).toEqual([
           '12/25/2026, 6:40 AM PST 12.926 ft H',
           '12/25/2026, 11:54 AM PST 8.088 ft L',
