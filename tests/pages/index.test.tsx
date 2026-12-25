@@ -31,6 +31,32 @@ afterEach(() => {
 });
 
 describe('Home page', () => {
+  it('refreshes at the next tide even after an intervening poll', async () => {
+    const nextTideAt = Date.now() + 330000;
+    const initial = {
+      ok: true,
+      json: async () => ({ ...mockObservations, nextTideAt }),
+    };
+    (globalThis.fetch as jest.Mock)
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...mockObservations, nextTide: 'Updated tide' }),
+      });
+    await act(async () => {
+      renderHome();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(300000);
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      jest.advanceTimersByTime(30000);
+    });
+    expect(screen.getByText('Updated tide')).toBeInTheDocument();
+  });
+
   it('shows a loading spinner before data arrives', () => {
     // fetch never resolves
     (globalThis.fetch as jest.Mock).mockReturnValue(new Promise(() => {}));

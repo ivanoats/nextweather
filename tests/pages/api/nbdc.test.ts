@@ -6,14 +6,99 @@ import cache from '../../../src/util/cache';
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-describe('/api/csv', () => {
+describe('/api/nbdc', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     cache.clear();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function mockPredictions(
+    predictions: { t: string; v: string; type: string }[]
+  ) {
+    mockedAxios.get
+      .mockResolvedValueOnce({
+        data: '2026 12 25 16 00 180 5 7 MM MM MM 1013 10',
+      })
+      .mockResolvedValueOnce({ data: { data: [{ v: '8.5' }] } })
+      .mockResolvedValueOnce({ data: { predictions } });
+  }
+
+  it('skips past tides and expires the cache before the next event', async () => {
+    const clock = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-12-25T19:53:15Z'));
+    const tides = [
+      { t: '2026-12-25 14:40', v: '12.926', type: 'H' },
+      { t: '2026-12-25 19:54', v: '8.088', type: 'L' },
+      { t: '2026-12-26 00:30', v: '11.437', type: 'H' },
+    ];
+    mockPredictions(tides);
+    await testApiHandler({
+      pagesHandler: endpoint,
+      test: async ({ fetch }) => {
+        const first = await fetch();
+        expect(await first.json()).toMatchObject({
+          nextTide: '12/25/2026, 11:54 AM PST 8.088 ft L',
+          nextTideAfter: '12/25/2026, 4:30 PM PST 11.437 ft H',
+          nextTideAt: Date.parse('2026-12-25T19:54:00Z'),
+        });
+        expect(first.headers.get('Cache-Control')).toMatch(
+          /max-age=45, s-maxage=45/
+        );
+        clock.mockReturnValue(Date.parse('2026-12-25T19:54:00Z'));
+        mockPredictions(tides);
+        const second = await fetch();
+        expect(second.headers.get('X-Cache')).toBe('MISS');
+        expect(await second.json()).toMatchObject({
+          nextTide: '12/25/2026, 4:30 PM PST 11.437 ft H',
+          nextTideAfter: 'Unavailable',
+        });
+      },
+    });
+  });
+
+  it('requests a UTC window spanning New Year and ignores invalid or expired predictions', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-31T23:59:00Z'));
+    mockPredictions([
+      { t: 'invalid', v: '4', type: 'H' },
+      { t: '2026-12-31 19:54', v: '2', type: 'L' },
+    ]);
+    await testApiHandler({
+      pagesHandler: endpoint,
+      test: async ({ fetch }) => {
+        const body = await (await fetch()).json();
+        expect(body.nextTide).toBeUndefined();
+        expect(body.nextTideAfter).toBeUndefined();
+        const params = new URL(mockedAxios.get.mock.calls[2][0]).searchParams;
+        expect(params.get('time_zone')).toBe('gmt');
+        expect(params.get('begin_date')).toBe('20261231');
+        expect(params.get('range')).toBe('72');
+      },
+    });
+  });
+
+  it('distinguishes the repeated Pacific hour when daylight saving ends', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-01T08:45:00Z'));
+    mockPredictions([
+      { t: '2026-11-01 08:30', v: '4', type: 'H' },
+      { t: '2026-11-01 09:30', v: '2', type: 'L' },
+    ]);
+    await testApiHandler({
+      pagesHandler: endpoint,
+      test: async ({ fetch }) => {
+        expect((await (await fetch()).json()).nextTide).toBe(
+          '11/1/2026, 1:30 AM PST 2 ft L'
+        );
+      },
+    });
+  });
+
   it('returns key weather properties', async () => {
-    // Mock NDBC weather data (space-delimited text format)
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-02-11T20:00:00Z'));
     const mockNdbcData = `#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP VIS PTDY  TIDE
 #yr  mo dy hr mn degT m/s  m/s  m      sec   sec degT  hPa   degC  degC  degC  nmi  hPa   ft
 2026 02 11 19 00  180  5.0  7.0  MM     MM    MM  MM   1013.5 10.5  MM    MM   MM   MM    MM`;
@@ -70,7 +155,6 @@ describe('/api/csv', () => {
         expect(body).toHaveProperty('windSpeed');
         expect(body).toHaveProperty('windGust');
         expect(body).toHaveProperty('airTemp');
-        // Tide data may vary based on API availability
         expect(body).toHaveProperty('nextTide');
         expect(body).toHaveProperty('nextTideAfter');
       },

@@ -2,8 +2,6 @@ import axios from 'axios';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import metersPerSecondToMph, { celsiusToFahrenheit } from '../../util/convert';
-import leadingZero from '../../util/leading-zero';
-import NWSDateToJSDate from '../../util/nws-date-to-js-date';
 import cache, { CACHE_TTL, generateCacheKey } from '../../util/cache';
 import { sanitizeStationId } from '../../util/validate-station-id';
 
@@ -23,6 +21,7 @@ export type Observations = {
   airTemp?: number;
   currentTide?: string;
   nextTide?: string;
+  nextTideAt?: number;
   nextTideAfter?: string;
 };
 
@@ -113,47 +112,47 @@ const getCurrentTide = async (tideUri: string): Promise<string | undefined> => {
   return undefined;
 };
 
-const getNextTides = async (
-  tideStationId: string
-): Promise<{ nextTide?: string; nextTideAfter?: string }> => {
-  const today = new Date();
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowDay = tomorrow.getDate();
-  const tomorrowMonth = tomorrow.getMonth() + 1;
-  const formattedTomorrowMonth = leadingZero(tomorrowMonth);
-  const formattedTomorrowDay = leadingZero(tomorrowDay);
+const tideTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+});
 
-  const year = today.getFullYear();
-  const day = today.getDate();
-  const formattedDay = leadingZero(day);
-
-  const month = today.getMonth() + 1;
-  const formattedMonth = leadingZero(month);
-  const beginDate = `${year}${formattedMonth}${formattedDay}`;
-  const endDate = `${year}${formattedTomorrowMonth}${formattedTomorrowDay}`;
-
-  const predictionsUri = `https://tidesandcurrents.noaa.gov/api/datagetter?product=predictions&application=westpointwinddotcom&begin_date=${beginDate}&end_date=${endDate}&datum=MLLW&station=${tideStationId}&time_zone=lst_ldt&units=english&interval=hilo&format=json`;
-
-  const predictionsJSON = await axios.get<Predictions>(predictionsUri);
-  const predictions = predictionsJSON.data.predictions;
-
-  if (!predictions || predictions.length === 0) {
-    return {};
-  }
-
-  const nextTide = `${NWSDateToJSDate(predictions[0].t)} ${
-    predictions[0].v
-  } ft ${predictions[0].type}`;
-  const nextTideAfter =
-    predictions.length > 1
-      ? `${NWSDateToJSDate(predictions[1].t)} ${
-          predictions[1].v
-        } ft ${predictions[1].type}`
-      : 'Unavailable';
-
-  return { nextTide, nextTideAfter };
+const getTidePredictions = async (tideStationId: string) => {
+  // From UTC midnight, cover at least 48 hours even late in the day.
+  const beginDate = new Date(Date.now())
+    .toISOString()
+    .slice(0, 10)
+    .replaceAll('-', '');
+  const predictionsUri = `https://tidesandcurrents.noaa.gov/api/datagetter?product=predictions&application=westpointwinddotcom&begin_date=${beginDate}&range=72&datum=MLLW&station=${tideStationId}&time_zone=gmt&units=english&interval=hilo&format=json`;
+  const { data } = await axios.get<Predictions>(predictionsUri);
+  return data.predictions ?? [];
 };
+
+function getNextTides(predictions: PredictionsEntity[]) {
+  const now = Date.now();
+  const [next, after] = predictions
+    .map(({ t, v, type }) => ({
+      at: Date.parse(`${t.replace(' ', 'T')}:00Z`),
+      v,
+      type,
+    }))
+    .filter(({ at }) => at > now)
+    .sort((a, b) => a.at - b.at);
+
+  if (!next) return {};
+  const format = (event: typeof next) =>
+    `${tideTime.format(event.at)} ${event.v} ft ${event.type}`;
+  return {
+    nextTideAt: next.at,
+    nextTide: format(next),
+    nextTideAfter: after ? format(after) : 'Unavailable',
+  };
+}
 
 const fetchWeatherData = async (
   weatherStation: string,
@@ -194,10 +193,14 @@ export default async function handler(
 
   // Check cache first
   const cachedData = cache.get<Observations>(cacheKey);
-  if (cachedData) {
+  if (
+    cachedData &&
+    (!cachedData.nextTideAt || cachedData.nextTideAt > Date.now())
+  ) {
     setCorsHeaders(res);
     // Add cache hit header for debugging
     res.setHeader('X-Cache', 'HIT');
+    res.setHeader('Cache-Control', 'no-store');
     res.status(200).json(cachedData);
     return;
   }
@@ -212,7 +215,7 @@ export default async function handler(
     await Promise.allSettled([
       fetchWeatherData(weatherStation, ndbcUri),
       getCurrentTide(tideUri),
-      getNextTides(tideStationId),
+      getTidePredictions(tideStationId),
     ]);
 
   const errors: unknown[] = [];
@@ -231,8 +234,7 @@ export default async function handler(
   }
 
   if (nextTidesResult.status === 'fulfilled') {
-    observations.nextTide = nextTidesResult.value.nextTide;
-    observations.nextTideAfter = nextTidesResult.value.nextTideAfter;
+    Object.assign(observations, getNextTides(nextTidesResult.value));
   } else {
     errors.push(nextTidesResult.reason);
   }
@@ -240,14 +242,23 @@ export default async function handler(
   setCorsHeaders(res);
 
   if (errors.length === 0) {
-    // Cache successful response
-    cache.set(cacheKey, observations, CACHE_TTL.NBDC);
+    // Never cache the displayed pair beyond the first prediction.
+    const ttl = observations.nextTideAt
+      ? Math.max(
+          0,
+          Math.min(
+            CACHE_TTL.NBDC,
+            Math.floor((observations.nextTideAt - Date.now()) / 1000)
+          )
+        )
+      : CACHE_TTL.NBDC;
+    if (ttl > 0) cache.set(cacheKey, observations, ttl);
     // Add cache miss header for debugging
     res.setHeader('X-Cache', 'MISS');
     // Add Cache-Control header for HTTP caching
     res.setHeader(
       'Cache-Control',
-      `public, max-age=${CACHE_TTL.NBDC}, s-maxage=${CACHE_TTL.NBDC}`
+      `public, max-age=${ttl}, s-maxage=${ttl}, must-revalidate`
     );
     res.status(200).json(observations);
   } else {
