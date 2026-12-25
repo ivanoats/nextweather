@@ -33,6 +33,7 @@ type Observations = {
   airTemp?: number;
   currentTide?: string;
   nextTide?: string;
+  nextTideAt?: number;
   nextTideAfter?: string;
 };
 
@@ -200,6 +201,13 @@ export default function Home() {
     const interval = setInterval(refreshData, REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [refreshData, station, tideStation]);
+
+  useEffect(() => {
+    if (!data?.nextTideAt) return;
+    const delay = data.nextTideAt - Date.now();
+    const timer = setTimeout(refreshData, Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [data?.nextTideAt, refreshData]);
 
   function handleApplyCustom(newStation: string, newTideStation: string) {
     setStation(newStation);
