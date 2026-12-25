@@ -121,7 +121,8 @@ natural language descriptions of wind conditions using a template-based approach
 **Current vs. Forecast Comparison:**
 
 - Compares forecasted conditions with real-time observations
-- Generates contextual alerts when differences exceed 5 mph
+- Flags measured wind outside the hourly forecast range using the whole mph
+  shown on Conditions. Differences of 5 mph or more get a prominent alert.
 - Warns about strong gusts (10+ mph higher than sustained wind)
 - Adjusts messaging when current conditions are better/worse than forecast
 

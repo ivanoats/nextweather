@@ -1,3 +1,4 @@
+import { degToCompass } from '../util/compass';
 import type { Observations } from './api/nbdc';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
@@ -26,29 +27,6 @@ const CustomTab = dynamic(() => import('../components/CustomTab'), {
 const ForecastTab = dynamic(() => import('../components/ForecastTab'), {
   loading: LoadingTab,
 });
-/** Cardinal direction label from degrees */
-function degToCompass(deg: number): string {
-  const dirs = [
-    'N',
-    'NNE',
-    'NE',
-    'ENE',
-    'E',
-    'ESE',
-    'SE',
-    'SSE',
-    'S',
-    'SSW',
-    'SW',
-    'WSW',
-    'W',
-    'WNW',
-    'NW',
-    'NNW',
-  ];
-  return dirs[Math.round(deg / 22.5) % 16];
-}
-
 /** Simple SVG compass arrow */
 const WindCompass = memo(function WindCompass({
   direction,
@@ -258,7 +236,10 @@ export default function Home() {
 
       <main
         className={css({
-          maxWidth: activeTab === 'conditions' ? '64rem' : '30rem',
+          maxWidth:
+            activeTab === 'conditions' || activeTab === 'forecast'
+              ? '64rem'
+              : '30rem',
           mx: 'auto',
           px: '4',
           pt: 'calc(env(safe-area-inset-top) + 1.5rem)',

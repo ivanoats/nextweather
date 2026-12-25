@@ -1,6 +1,4 @@
 import { useMemo } from 'react';
-import { css, cx } from '../../styled-system/css';
-import { card } from '../../styled-system/recipes';
 import {
   generateForecastSummary,
   type ForecastPeriod,
@@ -19,14 +17,5 @@ export default function ForecastSummary({
     [periods, currentConditions]
   );
 
-  return (
-    <p
-      className={cx(
-        card(),
-        css({ background: 'accent', color: 'accent.ink', fontWeight: 600 })
-      )}
-    >
-      {summary}
-    </p>
-  );
+  return <p className="forecast-summary">{summary}</p>;
 }
