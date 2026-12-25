@@ -1,4 +1,4 @@
-import type { TideEvent } from '../pages/api/nbdc';
+import type { Observations, TideEvent } from '../pages/api/nbdc';
 
 const pacific = { timeZone: 'America/Los_Angeles' };
 const day = new Intl.DateTimeFormat('en-US', {
@@ -13,6 +13,61 @@ const time = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
   timeZoneName: 'short',
 });
+
+export function TideStatus({
+  trend,
+  current,
+}: Readonly<{
+  trend?: Observations['tideTrend'];
+  current?: Observations['westPointCurrent'];
+}>) {
+  if (!trend && !current) return null;
+  const arrows = {
+    Rising: 'M3 19 20 5 M8 5H20V17',
+    Falling: 'M3 5 20 19 M8 19H20V7',
+    Steady: 'M3 12H21 M14 5L21 12L14 19',
+  };
+  return (
+    <div className="tide-status">
+      {trend && (
+        <div>
+          <strong className="tide-trend">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={arrows[trend]} />
+            </svg>
+            {trend}
+          </strong>
+          <p>Last 12 min</p>
+        </div>
+      )}
+      {current && (
+        <div className="tidal-current">
+          <strong>
+            {current.signedKnots === 0
+              ? 'Slack'
+              : current.signedKnots > 0
+                ? 'Flooding'
+                : 'Ebbing'}
+            {' · '}
+            {Math.abs(current.signedKnots).toFixed(2)} kn
+          </strong>
+          <p>Predicted current at {time.format(current.at)}</p>
+          <p>West of West Point, 16 ft deep</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function TidePlot({ events }: Readonly<{ events: TideEvent[] }>) {
   const heights = events.map(({ height }) => Number(height));

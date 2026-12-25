@@ -27,6 +27,71 @@ describe('/api/nbdc', () => {
       .mockResolvedValueOnce({ data: { predictions } });
   }
 
+  it.each([
+    ['9.1', 'Rising'],
+    ['8.0', 'Falling'],
+    ['8.5', 'Steady'],
+  ])(
+    'compares observed levels independently of predicted current (%s)',
+    async (v, trend) => {
+      jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-12-25T14:00:00Z'));
+      mockedAxios.get
+        .mockResolvedValueOnce({
+          data: '2026 12 25 14 00 180 5 7 MM MM MM 1013 10',
+        })
+        .mockResolvedValueOnce({
+          data: {
+            data: [
+              { t: '2026-12-25 13:42', v: '8.5' },
+              { t: '2026-12-25 13:48', v: '8.6' },
+              { t: '2026-12-25 13:54', v },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({ data: { predictions: [] } })
+        .mockResolvedValueOnce({
+          data: {
+            current_predictions: {
+              cp: [
+                {
+                  Time: '2026-12-25 14:00',
+                  Depth: '16',
+                  Velocity_Major: -0.32,
+                },
+              ],
+            },
+          },
+        });
+      await testApiHandler({
+        pagesHandler: endpoint,
+        test: async ({ fetch }) => {
+          const body = await (await fetch()).json();
+          expect(body.tideTrend).toBe(trend);
+          expect(body.westPointCurrent).toEqual({
+            at: Date.now(),
+            signedKnots: -0.32,
+          });
+        },
+      });
+    }
+  );
+
+  it('keeps other readings if current predictions fail and omits an unknown trend', async () => {
+    mockPredictions([]);
+    mockedAxios.get.mockRejectedValueOnce(new Error('timeout'));
+    await testApiHandler({
+      pagesHandler: endpoint,
+      test: async ({ fetch }) => {
+        const body = await (await fetch()).json();
+        expect(body.currentTide).toBe('8.5');
+        expect(body.tideTrend).toBeUndefined();
+        expect(body.westPointCurrent).toBeUndefined();
+      },
+    });
+  });
+
   it('includes the lower low fourth and stops before the fifth future tide', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T14:00:00Z'));
     mockPredictions([
@@ -493,8 +558,8 @@ describe('/api/nbdc', () => {
       },
     });
 
-    // Verify API was only called once (3 calls for first request, 0 for second)
-    expect(mockedAxios.get).toHaveBeenCalledTimes(3);
+    // Verify API was only called once (4 calls for first request, 0 for second)
+    expect(mockedAxios.get).toHaveBeenCalledTimes(4);
   });
 
   it('caches different stations separately', async () => {

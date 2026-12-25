@@ -31,6 +31,28 @@ afterEach(() => {
 });
 
 describe('Home page', () => {
+  it.each([
+    [0.45, 'Flooding · 0.45 kn'],
+    [-0.23, 'Ebbing · 0.23 kn'],
+    [0, 'Slack · 0.00 kn'],
+  ])(
+    'distinguishes the observed tide from predicted current (%s)',
+    async (signedKnots, label) => {
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ...mockObservations,
+          tideTrend: 'Rising',
+          westPointCurrent: { at: Date.now(), signedKnots },
+        }),
+      });
+      renderHome();
+      expect(await screen.findByText('Rising')).toBeInTheDocument();
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.getByText(/Predicted current at/)).toBeInTheDocument();
+    }
+  );
+
   it('shows the current level and all four upcoming tides in order', async () => {
     const upcomingTides = [
       '12/25/2026, 6:40 AM PST 12.926 ft H',
@@ -43,6 +65,12 @@ describe('Home page', () => {
       json: async () => ({ ...mockObservations, upcomingTides }),
     });
     renderHome();
+    expect(
+      await screen.findByRole('link', { name: /OpenWaters/ })
+    ).toHaveAttribute(
+      'href',
+      'https://openwaters.io/currents/en/us/wa/west-point/'
+    );
     const tides = (await screen.findByText('Tides')).closest('section')!;
     expect(
       Array.from(tides.querySelectorAll('dd'), (el) => el.textContent)
