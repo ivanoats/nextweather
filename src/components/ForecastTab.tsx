@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { compassPoints } from '../util/compass';
 import { button, spinner } from '../../styled-system/recipes';
 import { row, hint, feedback } from './weatherStyles';
@@ -259,6 +259,12 @@ function StationForecast({ station }: { readonly station: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const [refreshCount, setRefreshCount] = useState(0);
+  const [checkedAt, setCheckedAt] = useState(0);
+  const currentPeriod = data?.periods.find(
+    (period) =>
+      Date.parse(period.startTime) <= checkedAt &&
+      checkedAt < Date.parse(period.endTime)
+  );
 
   useEffect(() => {
     let active = true;
@@ -284,6 +290,7 @@ function StationForecast({ station }: { readonly station: string }) {
       }
       const forecast: ForecastData = await forecastRes.value.json();
       if (!active) return;
+      setCheckedAt(Date.now());
       setData(forecast);
 
       // Handle current conditions (non-critical, can fail silently)
@@ -309,12 +316,20 @@ function StationForecast({ station }: { readonly station: string }) {
     };
   }, [station, refreshCount]);
 
-  function refreshForecast() {
+  const refreshForecast = useCallback(() => {
     setError(null);
     setLoading(true);
     setCurrentConditions(null);
     setRefreshCount((count) => count + 1);
-  }
+  }, []);
+
+  // A cached NWS response can still start with the previous hour.
+  useEffect(() => {
+    if (loading || error || !currentPeriod) return;
+    const delay = Date.parse(currentPeriod.endTime) - Date.now();
+    const timer = setTimeout(refreshForecast, Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [currentPeriod, loading, error, refreshForecast]);
 
   return (
     <div className="forecast">
@@ -356,7 +371,7 @@ function StationForecast({ station }: { readonly station: string }) {
               currentConditions={currentConditions ?? undefined}
             />
             <WindComparison
-              forecast={data.periods[0]?.windSpeed}
+              forecast={currentPeriod?.windSpeed}
               observed={currentConditions?.windSpeed}
             />
             <WindSparkline periods={data.periods} />

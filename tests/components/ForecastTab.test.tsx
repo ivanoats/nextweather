@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import ForecastTab from 'src/components/ForecastTab';
 
 // Mock fetch
@@ -313,6 +313,18 @@ describe('ForecastTab', () => {
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
     expect(await screen.findByText('10 mph')).toBeInTheDocument();
   });
+});
+
+describe('Forecast wind comparison', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: Date.parse(mockFetchResponse.periods[0].startTime),
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
   it.each([
     [19.685072, '15 mph', 'alert', 'higher'],
@@ -350,6 +362,33 @@ describe('ForecastTab', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     }
   );
+
+  it('switches the warning at the hour boundary even with a cached forecast', async () => {
+    jest.setSystemTime(Date.parse(mockFetchResponse.periods[0].endTime) - 1000);
+    globalThis.fetch = jest.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes('/api/forecast') ? mockFetchResponse : { windSpeed: 17 },
+    })) as jest.Mock;
+    renderForecastTab();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'this hour is 10 mph'
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'this hour is 12 mph'
+    );
+  });
+
+  it('does not label an expired forecast as the current hour', async () => {
+    jest.setSystemTime(Date.parse(mockFetchResponse.periods[0].endTime));
+    mockWindComparison(20, '10 mph');
+    await screen.findByText('Partly Cloudy');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 
   function mockWindComparison(observed: number | undefined, forecast: string) {
     const periods = [{ ...mockFetchResponse.periods[0], windSpeed: forecast }];
@@ -404,6 +443,7 @@ describe('ForecastTab', () => {
     renderForecastTab();
 
     // Should show warning that current conditions differ from forecast
+    await screen.findByRole('alert');
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
     expect(
       await screen.findByText(/Actual conditions are lower than predicted/)
