@@ -1,27 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { Box, ChakraProvider, defaultSystem } from '@chakra-ui/react';
-import { generateForecastSummary } from '../src/util/forecast-summary';
+import ForecastSummary from '../src/components/ForecastSummary';
 import type { ForecastPeriod } from '../src/util/forecast-summary';
-
-/** Forecast summary card with natural language description */
-function ForecastSummary({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
-  const summary = generateForecastSummary(periods);
-
-  return (
-    <Box
-      bg="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
-      borderRadius="2xl"
-      boxShadow="0 4px 12px rgba(102, 126, 234, 0.3)"
-      px={5}
-      py={4}
-      mb={4}
-    >
-      <Box fontSize="md" fontWeight="600" color="white" lineHeight="1.6">
-        {summary}
-      </Box>
-    </Box>
-  );
-}
+import '../styles/globals.css';
 
 const meta: Meta<typeof ForecastSummary> = {
   title: 'Components/ForecastSummary',
@@ -31,11 +11,9 @@ const meta: Meta<typeof ForecastSummary> = {
   },
   decorators: [
     (Story) => (
-      <ChakraProvider value={defaultSystem}>
-        <Box maxW="400px" p={4}>
-          <Story />
-        </Box>
-      </ChakraProvider>
+      <div style={{ maxWidth: 400, padding: 16 }}>
+        <Story />
+      </div>
     ),
   ],
 };

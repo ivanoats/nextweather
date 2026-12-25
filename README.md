@@ -20,7 +20,7 @@ refreshes automatically every 5 minutes.
 - **Wind condition alerts** — automatic comparison of current vs. forecasted
   conditions with actionable recommendations
 - **Customizable stations** — query any NDBC or NWS station by ID
-- **Responsive UI** — Chakra UI v3 with animated transitions via Framer Motion
+- **Responsive UI** — Verdant Design (Panda CSS) with animated transitions via Framer Motion
 - **Comprehensive TypeScript types** — Fully typed API responses with exported types for external consumers
 - **Server-side caching** — In-memory cache reduces latency and API load with intelligent TTL settings (see [Caching Documentation](docs/CACHING.md))
 - **Input validation** — Station IDs validated to prevent SSRF attacks (CWE-918)
@@ -31,7 +31,7 @@ refreshes automatically every 5 minutes.
 src/
 ├── pages/
 │   ├── index.tsx              # Main dashboard (tabbed UI)
-│   ├── _app.tsx               # ChakraProvider + global layout
+│   ├── _app.tsx               # Verdant styles + global layout
 │   └── api/
 │       ├── nbdc.ts            # Wind + tide aggregator (primary endpoint)
 │       ├── observations.ts    # NWS station observations proxy
@@ -145,7 +145,7 @@ Implementation: `src/util/forecast-summary.ts` with integration in `ForecastTab.
 | Layer            | Technology                                                           |
 | ---------------- | -------------------------------------------------------------------- |
 | Framework        | Next.js 16 (Pages Router)                                            |
-| UI               | React 19, Chakra UI v3, Framer Motion                                |
+| UI               | React 19, Verdant Design (Panda CSS), Framer Motion                  |
 | Language         | TypeScript (new code) / JavaScript (legacy)                          |
 | Charts           | Recharts                                                             |
 | Testing          | Jest 30, React Testing Library, `next-test-api-route-handler`        |
@@ -167,6 +167,10 @@ git clone https://github.com/ivanoats/nextweather.git
 cd nextweather
 npm install
 ```
+
+The install step generates `styled-system/` from `panda.config.ts` using
+`@sustainablewebsites/verdant-design`. Run `npx panda codegen` after changing
+the preset or config. PostCSS generates the stylesheet during development and builds.
 
 ### Development
 
