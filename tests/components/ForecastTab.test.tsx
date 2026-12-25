@@ -488,6 +488,7 @@ describe('Forecast wind comparison', () => {
     renderForecastTab();
 
     // Should show warning that actual conditions are windier than forecast
+    await screen.findByRole('alert');
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
     expect(
       await screen.findByText(/Actual conditions are higher than predicted/)
