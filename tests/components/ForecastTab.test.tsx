@@ -2,7 +2,6 @@
  * @jest-environment jsdom
  */
 import { render, screen } from '@testing-library/react';
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
 import ForecastTab from 'src/components/ForecastTab';
 
 // Mock fetch
@@ -43,11 +42,7 @@ const mockCurrentConditions = {
 };
 
 function renderForecastTab(station = 'WPOW1') {
-  return render(
-    <ChakraProvider value={defaultSystem}>
-      <ForecastTab station={station} />
-    </ChakraProvider>
-  );
+  return render(<ForecastTab station={station} />);
 }
 
 describe('ForecastTab', () => {

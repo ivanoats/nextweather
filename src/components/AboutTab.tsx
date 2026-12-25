@@ -1,115 +1,98 @@
-import { Box, Link, Text, VStack, HStack } from '@chakra-ui/react';
+import { css, cx } from '../../styled-system/css';
+import { card } from '../../styled-system/recipes';
+import { stack, row, hint, heading } from './weatherStyles';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
-const MotionBox = motion.create(Box);
+const sectionTitle = css({ fontWeight: 700, mb: '2' });
+const copy = css({ fontSize: 'bodySm', lineHeight: 'body' });
 
 /** About tab content describing the NextWeather app */
 export default function AboutTab() {
   return (
-    <MotionBox
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
     >
-      <VStack gap={4} align="stretch">
-        <Box
-          bg="white"
-          borderRadius="2xl"
-          boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-          px={6}
-          py={5}
-        >
-          <HStack gap={7} align="center">
-            <Box flexShrink={0}>
+      <div className={stack}>
+        <div className={card()}>
+          <div
+            className={css({
+              display: 'flex',
+              alignItems: 'center',
+              gap: '3',
+              mb: '3',
+            })}
+          >
+            <div className={css({ flexShrink: 0 })}>
               <Image
                 src="/west-point-logo-48w.webp"
+                className={css({
+                  _dark: { background: '#fff', borderRadius: 'full' },
+                })}
                 alt="west point wind"
                 width={32}
                 height={32}
               />
-            </Box>
-            <Text fontSize="xl" fontWeight="800" color="gray.800" mb={3}>
-              About WestPointWind
-            </Text>
-          </HStack>
-          <VStack gap={3} align="stretch">
-            <Text fontSize="sm" color="gray.600" lineHeight="tall">
+            </div>
+            <h1 className={heading}>About WestPointWind</h1>
+          </div>
+          <div className={css({ display: 'grid', gap: '3' })}>
+            <p className={copy}>
               WestPointWind is a weather station data aggregator built for
               human-powered watercraft enthusiasts — kayakers, sailors, and
               paddleboarders who need accurate wind and tide conditions at a
               glance.
-            </Text>
-            <Text fontSize="sm" color="gray.600" lineHeight="tall">
+            </p>
+            <p className={copy}>
               The app pulls real-time data from NOAA sources including the
               National Data Buoy Center (NDBC) for wind observations and NOAA
               Tides &amp; Currents for tide levels and predictions.
-            </Text>
-            <Text fontSize="sm" color="gray.600" lineHeight="tall">
+            </p>
+            <p className={copy}>
               Data refreshes automatically every 5 minutes so you always have
               the latest conditions before heading out on the water.
-            </Text>
-          </VStack>
-        </Box>
+            </p>
+          </div>
+        </div>
 
-        <Box
-          bg="white"
-          borderRadius="2xl"
-          boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-          px={6}
-          py={5}
-        >
-          <Text fontSize="md" fontWeight="700" color="gray.800" mb={2}>
-            Data Sources
-          </Text>
-          <VStack gap={2} align="stretch">
+        <div className={card()}>
+          <h2 className={sectionTitle}>Data Sources</h2>
+          <div className={css({ display: 'grid', gap: '2' })}>
             <DataSourceRow
               label="Wind & Temperature"
               value="NDBC Realtime Observations"
             />
             <DataSourceRow label="Tide Levels" value="NOAA Tides & Currents" />
             <DataSourceRow label="Refresh Interval" value="Every 5 minutes" />
-          </VStack>
-        </Box>
+          </div>
+        </div>
 
-        <Box
-          bg="white"
-          borderRadius="2xl"
-          boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-          px={6}
-          py={5}
-        >
-          <Text fontSize="md" fontWeight="700" color="gray.800" mb={2}>
-            Default Station
-          </Text>
-          <VStack gap={2} align="stretch">
+        <div className={card()}>
+          <h2 className={sectionTitle}>Default Station</h2>
+          <div className={css({ display: 'grid', gap: '2' })}>
             <DataSourceRow
               label="Weather Station"
               value="WPOW1 (West Point, WA)"
             />
             <DataSourceRow label="Tide Station" value="9447130 (Seattle)" />
-          </VStack>
-          <Text fontSize="xs" color="gray.400" mt={3}>
+          </div>
+          <p className={cx(hint, css({ mt: '3' }))}>
             Use the Custom tab to monitor a different station.
-          </Text>
-        </Box>
+          </p>
+        </div>
 
-        <Box
-          bg="white"
-          borderRadius="2xl"
-          boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-          px={6}
-          py={5}
-        >
-          <Text fontSize="md" fontWeight="700" color="gray.800" mb={2}>
-            About the Creator
-          </Text>
-          <VStack gap={3} align="stretch">
-            <Box
-              position="relative"
-              w="100%"
-              h="300px"
-              borderRadius="xl"
-              overflow="hidden"
+        <div className={card()}>
+          <h2 className={sectionTitle}>About the Creator</h2>
+          <div className={css({ display: 'grid', gap: '3' })}>
+            <div
+              className={css({
+                position: 'relative',
+                width: '100%',
+                height: '300px',
+                borderRadius: 'md',
+                overflow: 'hidden',
+              })}
             >
               <Image
                 src="/ivan-on-oc.jpg"
@@ -117,39 +100,37 @@ export default function AboutTab() {
                 fill
                 style={{ objectFit: 'cover' }}
               />
-            </Box>
-            <Text fontSize="sm" color="gray.600" lineHeight="tall">
+            </div>
+            <p className={copy}>
               Developed by{' '}
-              <Link
+              <a
                 href="https://ivanstorck.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                color="blue.500"
               >
                 Ivan Storck
-              </Link>
+              </a>
               , a software engineer and avid paddler based in Seattle.
               WestPointWind was born out of a desire for a simple,
               mobile-friendly way to check local conditions before heading out
               on the water.
-            </Text>
-            <Text fontSize="sm" color="gray.600" lineHeight="tall">
+            </p>
+            <p className={copy}>
               If you have feedback or suggestions for improving the app, please
               reach out on{' '}
-              <Link
+              <a
                 href="https://github.com/ivanoats/nextweather/issues"
                 target="_blank"
                 rel="noopener noreferrer"
-                color="blue.500"
               >
                 GitHub
-              </Link>
+              </a>
               .
-            </Text>
-          </VStack>
-        </Box>
-      </VStack>
-    </MotionBox>
+            </p>
+          </div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -158,18 +139,18 @@ function DataSourceRow({
   value,
 }: Readonly<{ label: string; value: string }>) {
   return (
-    <Box
-      display="flex"
-      justifyContent="space-between"
-      alignItems="center"
-      py={1}
-    >
-      <Text fontSize="sm" fontWeight="600" color="gray.400">
-        {label}
-      </Text>
-      <Text fontSize="sm" fontWeight="600" color="gray.700">
+    <div className={row}>
+      <p className={hint}>{label}</p>
+      <p
+        className={css({
+          textAlign: 'right',
+          fontSize: 'bodySm',
+          lineHeight: 'bodySm',
+          fontWeight: 600,
+        })}
+      >
         {value}
-      </Text>
-    </Box>
+      </p>
+    </div>
   );
 }

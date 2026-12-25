@@ -1,13 +1,8 @@
-import { useEffect, useState, useMemo } from 'react';
-import {
-  Box,
-  Flex,
-  Text,
-  VStack,
-  HStack,
-  Spinner,
-  Alert,
-} from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+import { css, cx } from '../../styled-system/css';
+import { card, button, spinner } from '../../styled-system/recipes';
+import { stack, row, hint, label, heading, feedback } from './weatherStyles';
+import ForecastSummary from './ForecastSummary';
 import { motion } from 'framer-motion';
 import {
   AreaChart,
@@ -18,12 +13,9 @@ import {
   XAxis,
 } from 'recharts';
 import {
-  generateForecastSummary,
   type ForecastPeriod,
   type CurrentConditions,
 } from '../util/forecast-summary';
-
-const MotionBox = motion.create(Box);
 
 type ForecastData = {
   stationId: string;
@@ -100,30 +92,19 @@ function WindSparkline({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
   const minWind = Math.min(...chartData.map((d) => d.wind));
 
   return (
-    <Box
-      bg="white"
-      borderRadius="2xl"
-      boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-      px={4}
-      py={4}
-      mb={4}
+    <div
+      className={css({
+        minWidth: 0,
+        overflowX: 'clip',
+      })}
       role="img"
       aria-label={`Wind speed sparkline chart ranging from ${minWind} to ${maxWind} mph over the next 24 hours`}
     >
-      <Text
-        fontSize="xs"
-        fontWeight="600"
-        color="gray.400"
-        textTransform="uppercase"
-        letterSpacing="wider"
-        mb={2}
-      >
-        Wind Speed Trend
-      </Text>
+      <p className={label}>Wind Speed Trend</p>
       <ResponsiveContainer width="100%" height={80}>
         <AreaChart
           data={chartData}
-          margin={{ top: 4, right: 4, bottom: 0, left: 4 }}
+          margin={{ top: 4, right: 18, bottom: 0, left: 18 }}
         >
           <defs>
             <linearGradient id="windGradient" x1="0" y1="0" x2="0" y2="1">
@@ -134,16 +115,20 @@ function WindSparkline({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
           <YAxis domain={[Math.max(0, minWind - 2), maxWind + 2]} hide />
           <XAxis
             dataKey="time"
-            tick={{ fontSize: 10, fill: '#94a3b8' }}
+            tick={{ fontSize: 10, fill: 'var(--colors-ink-muted)' }}
             axisLine={false}
             tickLine={false}
-            interval={Math.max(0, Math.floor(chartData.length / 6) - 1)}
+            interval="preserveStartEnd"
+            minTickGap={12}
           />
           <Tooltip
+            itemStyle={{ color: 'var(--colors-ink)' }}
             contentStyle={{
               fontSize: 12,
               borderRadius: 8,
-              border: '1px solid #e2e8f0',
+              backgroundColor: 'var(--colors-surface-200)',
+              color: 'var(--colors-ink)',
+              border: '1px solid var(--colors-border)',
             }}
             formatter={(value) => [`${value ?? 0} mph`, 'Wind']}
             labelFormatter={(label) => label ?? ''}
@@ -159,7 +144,7 @@ function WindSparkline({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
           />
         </AreaChart>
       </ResponsiveContainer>
-    </Box>
+    </div>
   );
 }
 
@@ -175,35 +160,6 @@ function weatherIcon(forecast: string, isDaytime: boolean): string {
   return isDaytime ? '☀️' : '🌙';
 }
 
-/** Forecast summary card with natural language description */
-function ForecastSummary({
-  periods,
-  currentConditions,
-}: Readonly<{
-  periods: ForecastPeriod[];
-  currentConditions?: CurrentConditions;
-}>) {
-  const summary = useMemo(
-    () => generateForecastSummary(periods, currentConditions),
-    [periods, currentConditions]
-  );
-
-  return (
-    <Box
-      bg="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
-      borderRadius="2xl"
-      boxShadow="0 4px 12px rgba(102, 126, 234, 0.3)"
-      px={5}
-      py={4}
-      mb={4}
-    >
-      <Text fontSize="md" fontWeight="600" color="white" lineHeight="1.6">
-        {summary}
-      </Text>
-    </Box>
-  );
-}
-
 /** Single forecast row */
 function ForecastRow({
   period,
@@ -211,49 +167,39 @@ function ForecastRow({
 }: Readonly<{ period: ForecastPeriod; delay?: number }>) {
   const summary = `${formatHour(period.startTime)}: ${period.shortForecast}, wind ${period.windSpeed} ${period.windDirection}, ${period.temperature}°${period.temperatureUnit}`;
   return (
-    <MotionBox
-      as="li"
+    <motion.li
       role="listitem"
       aria-label={summary}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, delay }}
-      py={3}
-      borderBottom="1px solid"
-      borderColor="gray.100"
-      listStyleType="none"
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'auto 1fr auto auto',
+        gap: '2',
+        alignItems: 'center',
+        py: '3',
+        borderBottom: '1px solid',
+        borderBottomColor: 'border',
+        fontSize: 'bodySm',
+        lineHeight: 'bodySm',
+      })}
     >
-      <Flex justify="space-between" align="center">
-        <HStack gap={3} flex={1} minW={0}>
-          <Text fontSize="lg" flexShrink={0} aria-hidden="true" role="img">
-            {weatherIcon(period.shortForecast, period.isDaytime)}
-          </Text>
-          <Box minW={0}>
-            <Text fontSize="sm" fontWeight="600" color="gray.700">
-              {formatHour(period.startTime)}
-            </Text>
-            <Text fontSize="xs" color="gray.400" truncate>
-              {period.shortForecast}
-            </Text>
-          </Box>
-        </HStack>
-        <HStack gap={4} flexShrink={0}>
-          <Box textAlign="right">
-            <Text fontSize="sm" fontWeight="700" color="blue.500">
-              {period.windSpeed}
-            </Text>
-            <Text fontSize="xs" color="gray.400">
-              {period.windDirection}
-            </Text>
-          </Box>
-          <Box textAlign="right" minW="40px">
-            <Text fontSize="sm" fontWeight="600" color="gray.600">
-              {period.temperature}°{period.temperatureUnit}
-            </Text>
-          </Box>
-        </HStack>
-      </Flex>
-    </MotionBox>
+      <span aria-hidden="true" role="img">
+        {weatherIcon(period.shortForecast, period.isDaytime)}
+      </span>
+      <div>
+        <strong>{formatHour(period.startTime)}</strong>
+        <p className={hint}>{period.shortForecast}</p>
+      </div>
+      <div className={css({ textAlign: 'right' })}>
+        <strong className={css({ color: 'accent' })}>{period.windSpeed}</strong>
+        <p className={hint}>{period.windDirection}</p>
+      </div>
+      <strong>
+        {period.temperature}°{period.temperatureUnit}
+      </strong>
+    </motion.li>
   );
 }
 
@@ -327,162 +273,92 @@ function StationForecast({ station }: { readonly station: string }) {
     setRefreshCount((count) => count + 1);
   }
 
+  const windComparison = isWindDifferent(
+    data?.periods[0],
+    currentConditions ?? undefined
+  );
   return (
-    <MotionBox
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
+      className={cx(card(), stack)}
     >
-      <VStack gap={4} align="stretch">
-        <Box
-          bg="white"
-          borderRadius="2xl"
-          boxShadow="0 1px 3px rgba(0,0,0,0.08)"
-          px={6}
-          py={5}
-        >
-          <Flex justify="space-between" align="center" mb={1}>
-            <Text fontSize="xl" fontWeight="800" color="gray.800">
-              Wind Forecast
-            </Text>
-            {!loading && (
-              <Text
-                as="button"
-                fontSize="sm"
-                fontWeight="600"
-                color="blue.500"
-                onClick={refreshForecast}
-                cursor="pointer"
-                aria-label="Refresh forecast"
-                _hover={{ color: 'blue.600' }}
-                _focusVisible={{
-                  outline: '2px solid',
-                  outlineColor: 'blue.400',
-                  outlineOffset: '2px',
-                  borderRadius: 'md',
-                }}
-              >
-                ↻
-              </Text>
-            )}
-          </Flex>
-          <Text fontSize="sm" color="gray.500" mb={4}>
-            24-hour hourly forecast from NWS
-            {data ? ` · Station ${data.stationId}` : ''}
-          </Text>
-
-          {loading && (
-            <Flex justify="center" align="center" minH="200px" role="status">
-              <VStack gap={3}>
-                <Spinner
-                  size="lg"
-                  color="blue.400"
-                  aria-label="Loading forecast data"
-                />
-                <Text fontSize="sm" color="gray.400">
-                  Fetching forecast…
-                </Text>
-              </VStack>
-            </Flex>
+      <header>
+        <div className={row}>
+          <h1 className={heading}>Wind Forecast</h1>
+          {!loading && (
+            <button
+              className={button({ variant: 'secondary' })}
+              onClick={refreshForecast}
+              aria-label="Refresh forecast"
+            >
+              ↻
+            </button>
           )}
-
-          {error && !loading && (
-            <Flex justify="center" align="center" minH="200px" role="alert">
-              <VStack gap={3}>
-                <Text
-                  fontSize="lg"
-                  color="red.400"
-                  fontWeight="600"
-                  aria-hidden="true"
-                >
-                  ⚠
-                </Text>
-                <Text fontSize="sm" color="gray.500" textAlign="center">
-                  {error}
-                </Text>
-                <Text
-                  as="button"
-                  fontSize="sm"
-                  fontWeight="600"
-                  color="blue.500"
-                  onClick={refreshForecast}
-                  cursor="pointer"
-                  _focusVisible={{
-                    outline: '2px solid',
-                    outlineColor: 'blue.400',
-                    outlineOffset: '2px',
-                    borderRadius: 'md',
-                  }}
-                >
-                  Try again
-                </Text>
-              </VStack>
-            </Flex>
+        </div>
+        <p className={hint}>
+          24-hour hourly forecast from NWS
+          {data ? ` · Station ${data.stationId}` : ''}
+        </p>
+      </header>
+      {loading && (
+        <div className={feedback} role="status">
+          <span
+            className={spinner({ preview: true })}
+            aria-label="Loading forecast data"
+          />
+          Fetching forecast…
+        </div>
+      )}
+      {error && !loading && (
+        <div className={feedback} role="alert">
+          <span aria-hidden="true" className={css({ color: 'critical' })}>
+            ⚠
+          </span>
+          <p>{error}</p>
+          <button className={button()} onClick={refreshForecast}>
+            Try again
+          </button>
+        </div>
+      )}
+      {data && !loading && (
+        <>
+          <ForecastSummary
+            periods={data.periods}
+            currentConditions={currentConditions ?? undefined}
+          />
+          {windComparison?.isDifferent && (
+            <div
+              role="alert"
+              className={css({
+                color: 'warning',
+                fontSize: 'bodySm',
+                lineHeight: 'bodySm',
+              })}
+            >
+              <strong>⚠️ Wind Conditions Differ</strong>
+              <p>{windComparison.message}</p>
+            </div>
           )}
-
-          {data && !loading && (
-            <>
-              <ForecastSummary
-                periods={data.periods}
-                currentConditions={currentConditions ?? undefined}
-              />
-              {(() => {
-                const windComparison = isWindDifferent(
-                  data.periods[0],
-                  currentConditions ?? undefined
-                );
-                return (
-                  windComparison?.isDifferent && (
-                    <Alert.Root status="warning" mb={4}>
-                      <Alert.Indicator>⚠️</Alert.Indicator>
-                      <Alert.Content>
-                        <Alert.Title>Wind Conditions Differ</Alert.Title>
-                        <Alert.Description fontSize="sm">
-                          {windComparison.message}
-                        </Alert.Description>
-                      </Alert.Content>
-                    </Alert.Root>
-                  )
-                );
-              })()}
-              <WindSparkline periods={data.periods} />
-              {/* Group by day */}
-              {groupByDay(data.periods).map(([day, periods]) => (
-                <Box key={day} mb={4}>
-                  <Text
-                    as="h3"
-                    fontSize="xs"
-                    fontWeight="700"
-                    color="gray.400"
-                    textTransform="uppercase"
-                    letterSpacing="wider"
-                    mb={1}
-                  >
-                    {day}
-                  </Text>
-                  <Box
-                    as="ul"
-                    role="list"
-                    aria-label={`Forecast for ${day}`}
-                    listStyleType="none"
-                    m={0}
-                    p={0}
-                  >
-                    {periods.map((period, i) => (
-                      <ForecastRow
-                        key={period.startTime}
-                        period={period}
-                        delay={i * 0.01}
-                      />
-                    ))}
-                  </Box>
-                </Box>
-              ))}
-            </>
-          )}
-        </Box>
-      </VStack>
-    </MotionBox>
+          <WindSparkline periods={data.periods} />
+          {groupByDay(data.periods).map(([day, periods]) => (
+            <section key={day}>
+              <h3 className={label}>{day}</h3>
+              <ul role="list" aria-label={`Forecast for ${day}`}>
+                {periods.map((period, i) => (
+                  <ForecastRow
+                    key={period.startTime}
+                    period={period}
+                    delay={i * 0.01}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
+    </motion.div>
   );
 }
 
