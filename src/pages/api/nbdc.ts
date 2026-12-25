@@ -21,10 +21,13 @@ export type Observations = {
   airTemp?: number;
   currentTide?: string;
   upcomingTides?: string[];
+  tideEvents?: TideEvent[];
   nextTide?: string;
   nextTideAt?: number;
   nextTideAfter?: string;
 };
+
+export type TideEvent = { at: number; height: string; type: string };
 
 export type Tide = {
   metadata: TideMetadata;
@@ -152,6 +155,7 @@ function getNextTides(predictions: PredictionsEntity[]) {
   );
   return {
     upcomingTides,
+    tideEvents: upcoming.map(({ at, v, type }) => ({ at, height: v, type })),
     nextTideAt: upcoming[0].at,
     // Keep the original fields for existing API clients.
     nextTide: upcomingTides[0],
