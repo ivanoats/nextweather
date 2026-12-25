@@ -28,6 +28,8 @@ type ForecastData = {
 
 interface ForecastTabProps {
   readonly station?: string;
+  readonly currentConditions?: CurrentConditions;
+  readonly onRefreshConditions: () => void;
 }
 
 function formatHour(iso: string): string {
@@ -247,14 +249,16 @@ function ForecastRow({ period }: Readonly<{ period: ForecastPeriod }>) {
 }
 
 /** Forecast tab showing hourly wind forecast from NWS (HRRR-based) */
-export default function ForecastTab({ station = 'WPOW1' }: ForecastTabProps) {
-  return <StationForecast key={station} station={station} />;
+export default function ForecastTab(props: ForecastTabProps) {
+  return <StationForecast key={props.station} {...props} />;
 }
 
-function StationForecast({ station }: { readonly station: string }) {
+function StationForecast({
+  station = 'WPOW1',
+  currentConditions,
+  onRefreshConditions,
+}: ForecastTabProps) {
   const [data, setData] = useState<ForecastData | null>(null);
-  const [currentConditions, setCurrentConditions] =
-    useState<CurrentConditions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -269,40 +273,23 @@ function StationForecast({ station }: { readonly station: string }) {
   useEffect(() => {
     let active = true;
     async function fetchForecast() {
-      // Fetch both forecast and current conditions in parallel
-      const [forecastRes, currentRes] = await Promise.allSettled([
-        fetch(`/api/forecast?${new URLSearchParams({ station })}`),
-        fetch(`/api/nbdc?${new URLSearchParams({ station })}`),
-      ]);
-
-      if (forecastRes.status === 'rejected') {
-        const reason = forecastRes.reason;
+      const response = await fetch(
+        `/api/forecast?${new URLSearchParams({ station })}`
+      ).catch((reason: unknown) => {
         const message =
           reason instanceof Error ? reason.message : String(reason);
         throw new Error(
-          `Failed to fetch forecast: ${message || 'Network error'}`
+          `Failed to fetch forecast: ${message || 'Network error'}`,
+          { cause: reason }
         );
+      });
+      if (!response.ok) {
+        throw new Error(`Failed to fetch forecast (${response.status})`);
       }
-      if (!forecastRes.value.ok) {
-        throw new Error(
-          `Failed to fetch forecast (${forecastRes.value.status})`
-        );
-      }
-      const forecast: ForecastData = await forecastRes.value.json();
+      const forecast: ForecastData = await response.json();
       if (!active) return;
       setCheckedAt(Date.now());
       setData(forecast);
-
-      // Handle current conditions (non-critical, can fail silently)
-      if (currentRes.status === 'fulfilled' && currentRes.value.ok) {
-        const json = await currentRes.value.json();
-        if (!active) return;
-        setCurrentConditions({
-          windSpeed: json.windSpeed,
-          windGust: json.windGust,
-          windDirection: json.windDirection,
-        });
-      }
       setLoading(false);
     }
 
@@ -319,9 +306,9 @@ function StationForecast({ station }: { readonly station: string }) {
   const refreshForecast = useCallback(() => {
     setError(null);
     setLoading(true);
-    setCurrentConditions(null);
+    onRefreshConditions();
     setRefreshCount((count) => count + 1);
-  }, []);
+  }, [onRefreshConditions]);
 
   // A cached NWS response can still start with the previous hour.
   useEffect(() => {
@@ -368,7 +355,7 @@ function StationForecast({ station }: { readonly station: string }) {
           <div className="forecast-overview">
             <ForecastSummary
               periods={data.periods}
-              currentConditions={currentConditions ?? undefined}
+              currentConditions={currentConditions}
             />
             <WindComparison
               forecast={currentPeriod?.windSpeed}

@@ -209,6 +209,81 @@ describe('Home page', () => {
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 
+  function hourlyForecast() {
+    const now = Date.now();
+    return {
+      stationId: 'WPOW1',
+      periods: [
+        {
+          startTime: new Date(now - 60000).toISOString(),
+          endTime: new Date(now + 3600000).toISOString(),
+          windSpeed: '10 mph',
+          windDirection: 'S',
+          shortForecast: 'Clear',
+          temperature: 50,
+          temperatureUnit: 'F',
+          isDaytime: true,
+        },
+      ],
+    };
+  }
+
+  it('keeps Forecast available when the shared observation fails', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    (globalThis.fetch as jest.Mock)
+      .mockRejectedValueOnce(new Error('Station offline'))
+      .mockResolvedValueOnce({ ok: true, json: async () => hourlyForecast() });
+    await act(async () => {
+      renderHome();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Station offline');
+    await user.click(screen.getByRole('tab', { name: 'Forecast' }));
+    expect(await screen.findByText('Clear')).toBeInTheDocument();
+    expect(screen.queryByText(/Measured/)).not.toBeInTheDocument();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares wind on tab switches, Forecast refresh and background polls', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const forecast = hourlyForecast();
+    const readings = [20, 15, 8];
+    const observations = jest.fn(async () => ({
+      ...mockObservations,
+      windSpeed: readings.shift(),
+    }));
+    (globalThis.fetch as jest.Mock).mockImplementation(async (url: string) => ({
+      ok: true,
+      json: url.startsWith('/api/forecast?')
+        ? async () => forecast
+        : observations,
+    }));
+    await act(async () => {
+      renderHome();
+    });
+    expect(screen.getByText('20')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Forecast' }));
+    expect(await screen.findByText(/Measured 20 mph/)).toBeInTheDocument();
+    expect(observations).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Refresh forecast' }));
+    expect(await screen.findByText(/Measured 15 mph/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Conditions' }));
+    expect(screen.getByText('15')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Forecast' }));
+    await screen.findByText(/Measured 15 mph/);
+    await act(async () => {
+      jest.advanceTimersByTime(300000);
+    });
+    expect(screen.getByText(/Measured 8 mph/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Conditions' }));
+    expect(screen.getByText('8')).toBeInTheDocument();
+    expect(observations).toHaveBeenCalledTimes(3);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      '/api/nbdc?station=WPOW1&tideStation=9447130',
+      { cache: 'no-store' }
+    );
+  });
+
   it('displays dash placeholders when optional fields are missing', async () => {
     const partial = { stationId: 'WPOW1', windSpeed: 5 };
 

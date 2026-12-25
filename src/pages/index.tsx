@@ -150,7 +150,9 @@ export default function Home() {
     let active = true;
     async function fetchData() {
       const params = new URLSearchParams({ station, tideStation });
-      const res = await fetch(`/api/nbdc?${params.toString()}`);
+      const res = await fetch(`/api/nbdc?${params.toString()}`, {
+        cache: 'no-store',
+      });
       if (!res.ok) throw new Error(`Failed to fetch data (${res.status})`);
       const json: Observations = await res.json();
       if (!active) return;
@@ -379,7 +381,13 @@ export default function Home() {
         )}
         {activeTab === 'about' && <AboutTab />}
 
-        {activeTab === 'forecast' && <ForecastTab station={station} />}
+        {activeTab === 'forecast' && (
+          <ForecastTab
+            station={station}
+            currentConditions={data ?? undefined}
+            onRefreshConditions={refreshData}
+          />
+        )}
 
         {activeTab === 'custom' && (
           <CustomTab
