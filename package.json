@@ -31,7 +31,7 @@
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.0",
     "@babel/preset-typescript": "^7.28.5",
-    "@commitlint/cli": "^20.4.1",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^20.4.1",
     "@pandacss/dev": "^2.8.0",
     "@pandacss/preset-base": "^2.8.0",
