@@ -1,3 +1,4 @@
+import type { Observations } from './api/nbdc';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -25,18 +26,6 @@ const CustomTab = dynamic(() => import('../components/CustomTab'), {
 const ForecastTab = dynamic(() => import('../components/ForecastTab'), {
   loading: LoadingTab,
 });
-type Observations = {
-  stationId?: string;
-  windSpeed?: number;
-  windDirection?: number;
-  windGust?: number;
-  airTemp?: number;
-  currentTide?: string;
-  nextTide?: string;
-  nextTideAt?: number;
-  nextTideAfter?: string;
-};
-
 /** Cardinal direction label from degrees */
 function degToCompass(deg: number): string {
   const dirs = [
@@ -416,8 +405,15 @@ export default function Home() {
                   <dl>
                     {[
                       ['Current', data.currentTide && `${data.currentTide} ft`],
-                      ['Next', data.nextTide],
-                      ['After', data.nextTideAfter],
+                      ...(
+                        data.upcomingTides ?? [
+                          data.nextTide,
+                          data.nextTideAfter,
+                        ]
+                      ).map((value, index) => [
+                        ['Next', '2nd', '3rd', '4th'][index],
+                        value,
+                      ]),
                     ].map(([title, value], i) => (
                       <motion.div
                         key={title}
