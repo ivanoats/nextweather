@@ -86,6 +86,51 @@ describe('ForecastTab', () => {
     expect(await screen.findByText('Partly Cloudy')).toBeInTheDocument();
   });
 
+  it('marks the first peak, retaining full wind ranges in the hourly list', async () => {
+    const periods = mockFetchResponse.periods.map((p, i) => ({
+      ...p,
+      windSpeed: i ? '18 mph' : '10 to 18 mph',
+    }));
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...mockFetchResponse, periods }),
+      })
+      .mockResolvedValueOnce({ ok: false });
+    renderForecastTab();
+    const firstHour = new Date(periods[0].startTime).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    expect(
+      await screen.findByText(`Peak of 18 mph at ${firstHour}`, {
+        exact: false,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText('10 to 18 mph')).toBeInTheDocument();
+    expect(
+      screen.getByText(/upper end of each wind range/)
+    ).toBeInTheDocument();
+  });
+
+  it('omits the wind plot for an empty forecast', async () => {
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...mockFetchResponse, periods: [] }),
+      })
+      .mockResolvedValueOnce({ ok: false });
+    renderForecastTab();
+    expect(
+      await screen.findByText('No forecast data available.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: /Hourly wind forecast/ })
+    ).not.toBeInTheDocument();
+  });
+
   it('shows error state on fetch failure', async () => {
     globalThis.fetch = jest.fn((url) => {
       if (url.includes('/api/forecast')) {
