@@ -41,8 +41,13 @@ const mockCurrentConditions = {
   airTemp: 48,
 };
 
-function renderForecastTab(station = 'WPOW1') {
-  return render(<ForecastTab station={station} />);
+function renderForecastTab(currentConditions?: { windSpeed?: number }) {
+  return render(
+    <ForecastTab
+      currentConditions={currentConditions}
+      onRefreshConditions={jest.fn()}
+    />
+  );
 }
 
 describe('ForecastTab', () => {
@@ -65,16 +70,10 @@ describe('ForecastTab', () => {
           json: () => Promise.resolve(mockFetchResponse),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
-    renderForecastTab();
+    renderForecastTab(mockCurrentConditions);
 
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
     expect(
@@ -91,13 +90,10 @@ describe('ForecastTab', () => {
       ...p,
       windSpeed: i ? '18 mph' : '10 to 18 mph',
     }));
-    globalThis.fetch = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ ...mockFetchResponse, periods }),
-      })
-      .mockResolvedValueOnce({ ok: false });
+    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...mockFetchResponse, periods }),
+    });
     renderForecastTab();
     const firstHour = new Date(periods[0].startTime).toLocaleTimeString([], {
       hour: 'numeric',
@@ -115,13 +111,10 @@ describe('ForecastTab', () => {
   });
 
   it('omits the wind plot for an empty forecast', async () => {
-    globalThis.fetch = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ ...mockFetchResponse, periods: [] }),
-      })
-      .mockResolvedValueOnce({ ok: false });
+    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...mockFetchResponse, periods: [] }),
+    });
     renderForecastTab();
     expect(
       await screen.findByText('No forecast data available.')
@@ -137,12 +130,6 @@ describe('ForecastTab', () => {
         return Promise.resolve({
           ok: false,
           status: 500,
-        });
-      }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
         });
       }
       return Promise.reject(new Error('Unknown URL'));
@@ -164,12 +151,6 @@ describe('ForecastTab', () => {
           json: () => Promise.resolve(mockFetchResponse),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
@@ -186,12 +167,6 @@ describe('ForecastTab', () => {
       if (url.includes('/api/forecast')) {
         return Promise.reject(new Error('Network failure'));
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
@@ -206,12 +181,6 @@ describe('ForecastTab', () => {
     globalThis.fetch = jest.fn((url) => {
       if (url.includes('/api/forecast')) {
         return Promise.reject('String error message');
-      }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
-        });
       }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
@@ -253,12 +222,6 @@ describe('ForecastTab', () => {
           json: () => Promise.resolve(forecastWithRain),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockCurrentConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
@@ -277,12 +240,6 @@ describe('ForecastTab', () => {
           json: () => Promise.resolve(mockFetchResponse),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: false,
-          status: 500,
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
@@ -293,7 +250,7 @@ describe('ForecastTab', () => {
     expect(await screen.findByText('10 mph')).toBeInTheDocument();
   });
 
-  it('handles nbdc network error gracefully', async () => {
+  it('only requests forecast data and uses the shared observation', async () => {
     globalThis.fetch = jest.fn((url) => {
       if (url.includes('/api/forecast')) {
         return Promise.resolve({
@@ -301,15 +258,15 @@ describe('ForecastTab', () => {
           json: () => Promise.resolve(mockFetchResponse),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.reject(new Error('NBDC service down'));
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
-    renderForecastTab();
+    renderForecastTab(mockCurrentConditions);
 
-    // Should still show forecast even if nbdc completely fails
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      '/api/forecast?station=WPOW1'
+    );
     expect(await screen.findByText('Wind Forecast')).toBeInTheDocument();
     expect(await screen.findByText('10 mph')).toBeInTheDocument();
   });
@@ -365,12 +322,10 @@ describe('Forecast wind comparison', () => {
 
   it('switches the warning at the hour boundary even with a cached forecast', async () => {
     jest.setSystemTime(Date.parse(mockFetchResponse.periods[0].endTime) - 1000);
-    globalThis.fetch = jest.fn(async (url: string) => ({
-      ok: true,
-      json: async () =>
-        url.includes('/api/forecast') ? mockFetchResponse : { windSpeed: 17 },
-    })) as jest.Mock;
-    renderForecastTab();
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => mockFetchResponse });
+    renderForecastTab({ windSpeed: 17 });
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'this hour is 10 mph'
     );
@@ -392,17 +347,11 @@ describe('Forecast wind comparison', () => {
 
   function mockWindComparison(observed: number | undefined, forecast: string) {
     const periods = [{ ...mockFetchResponse.periods[0], windSpeed: forecast }];
-    globalThis.fetch = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ ...mockFetchResponse, periods }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ windSpeed: observed }),
-      });
-    renderForecastTab();
+    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...mockFetchResponse, periods }),
+    });
+    renderForecastTab({ windSpeed: observed });
   }
 
   it('shows wind difference warning when current wind is 0 mph (calm) but forecast is significant', async () => {
@@ -431,16 +380,10 @@ describe('Forecast wind comparison', () => {
           json: () => Promise.resolve(windyForecast),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(calmConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
-    renderForecastTab();
+    renderForecastTab(calmConditions);
 
     // Should show warning that current conditions differ from forecast
     await screen.findByRole('alert');
@@ -476,16 +419,10 @@ describe('Forecast wind comparison', () => {
           json: () => Promise.resolve(calmerForecast),
         });
       }
-      if (url.includes('/api/nbdc')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(windyCurrentConditions),
-        });
-      }
       return Promise.reject(new Error('Unknown URL'));
     }) as jest.Mock;
 
-    renderForecastTab();
+    renderForecastTab(windyCurrentConditions);
 
     // Should show warning that actual conditions are windier than forecast
     await screen.findByRole('alert');
