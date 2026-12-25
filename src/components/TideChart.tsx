@@ -16,8 +16,10 @@ const time = new Intl.DateTimeFormat('en-US', {
 
 function TidePlot({ events }: Readonly<{ events: TideEvent[] }>) {
   const heights = events.map(({ height }) => Number(height));
+  const last = events.at(-1);
+  if (!last) return null;
   const start = events[0].at;
-  const duration = events[events.length - 1].at - start;
+  const duration = last.at - start;
   if (duration <= 0 || heights.some((h) => !Number.isFinite(h))) return null;
 
   const top = Math.max(0, ...heights);

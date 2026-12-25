@@ -261,6 +261,7 @@ button:disabled {
   .tide-plot {
     height: 7rem;
     margin-block: 1.75rem;
+    margin-inline: 2.125rem 1.25rem;
   }
   .tide-list time {
     margin-right: 0.5rem;
@@ -276,9 +277,6 @@ button:disabled {
   .tide-list dd {
     grid-template-columns: minmax(0, 1fr) auto;
     font-size: var(--reading-small);
-  }
-  .tide-plot {
-    margin-inline: 2.125rem 1.25rem;
   }
   .tide-mark b,
   .datum {
