@@ -27,6 +27,30 @@ describe('/api/nbdc', () => {
       .mockResolvedValueOnce({ data: { predictions } });
   }
 
+  it('includes the lower low fourth and stops before the fifth future tide', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T14:00:00Z'));
+    mockPredictions([
+      { t: '2026-12-25 08:15', v: '1.1', type: 'L' },
+      { t: '2026-12-25 14:40', v: '12.926', type: 'H' },
+      { t: '2026-12-25 19:54', v: '8.088', type: 'L' },
+      { t: '2026-12-26 00:30', v: '11.437', type: 'H' },
+      { t: '2026-12-26 15:20', v: '12.5', type: 'H' },
+      { t: '2026-12-26 08:15', v: '-1.2', type: 'L' },
+    ]);
+    await testApiHandler({
+      pagesHandler: endpoint,
+      test: async ({ fetch }) => {
+        const body = await (await fetch()).json();
+        expect(body.upcomingTides).toEqual([
+          '12/25/2026, 6:40 AM PST 12.926 ft H',
+          '12/25/2026, 11:54 AM PST 8.088 ft L',
+          '12/25/2026, 4:30 PM PST 11.437 ft H',
+          '12/26/2026, 12:15 AM PST -1.2 ft L',
+        ]);
+      },
+    });
+  });
+
   it('skips past tides and expires the cache before the next event', async () => {
     const clock = jest
       .spyOn(Date, 'now')

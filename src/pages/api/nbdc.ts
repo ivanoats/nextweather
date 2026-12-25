@@ -20,6 +20,7 @@ export type Observations = {
   windGust?: number;
   airTemp?: number;
   currentTide?: string;
+  upcomingTides?: string[];
   nextTide?: string;
   nextTideAt?: number;
   nextTideAfter?: string;
@@ -135,22 +136,26 @@ const getTidePredictions = async (tideStationId: string) => {
 
 function getNextTides(predictions: PredictionsEntity[]) {
   const now = Date.now();
-  const [next, after] = predictions
+  const upcoming = predictions
     .map(({ t, v, type }) => ({
       at: Date.parse(`${t.replace(' ', 'T')}:00Z`),
       v,
       type,
     }))
     .filter(({ at }) => at > now)
-    .sort((a, b) => a.at - b.at);
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 4);
 
-  if (!next) return {};
-  const format = (event: typeof next) =>
-    `${tideTime.format(event.at)} ${event.v} ft ${event.type}`;
+  if (!upcoming.length) return {};
+  const upcomingTides = upcoming.map(
+    ({ at, v, type }) => `${tideTime.format(at)} ${v} ft ${type}`
+  );
   return {
-    nextTideAt: next.at,
-    nextTide: format(next),
-    nextTideAfter: after ? format(after) : 'Unavailable',
+    upcomingTides,
+    nextTideAt: upcoming[0].at,
+    // Keep the original fields for existing API clients.
+    nextTide: upcomingTides[0],
+    nextTideAfter: upcomingTides[1] ?? 'Unavailable',
   };
 }
 

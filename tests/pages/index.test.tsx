@@ -31,6 +31,24 @@ afterEach(() => {
 });
 
 describe('Home page', () => {
+  it('shows the current level and all four upcoming tides in order', async () => {
+    const upcomingTides = [
+      '12/25/2026, 6:40 AM PST 12.926 ft H',
+      '12/25/2026, 11:54 AM PST 8.088 ft L',
+      '12/25/2026, 4:30 PM PST 11.437 ft H',
+      '12/26/2026, 12:15 AM PST -1.2 ft L',
+    ];
+    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...mockObservations, upcomingTides }),
+    });
+    renderHome();
+    const tides = (await screen.findByText('Tides')).closest('section')!;
+    expect(
+      Array.from(tides.querySelectorAll('dd'), (el) => el.textContent)
+    ).toEqual(['3.21 ft', ...upcomingTides]);
+  });
+
   it('refreshes at the next tide even after an intervening poll', async () => {
     const nextTideAt = Date.now() + 330000;
     const initial = {
