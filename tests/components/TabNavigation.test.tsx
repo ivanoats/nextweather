@@ -1,23 +1,19 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from 'src/pages/index';
 
-const mockObservations = {
-  stationId: 'WPOW1',
-  windSpeed: 12.5,
-  windDirection: 225,
-  windGust: 18.3,
-  airTemp: 55.4,
-  currentTide: '3.21',
-  nextTide: '2/10/2026 3:45:00 PM 0.12 ft L',
-  nextTideAfter: '2/10/2026 9:30:00 PM 8.45 ft H',
-};
-
-function renderHome() {
-  return render(<Home />);
+async function renderConditions() {
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ stationId: 'WPOW1' }),
+  });
+  render(<Home />);
+  await screen.findByText('Station WPOW1');
+  return user;
 }
 
 beforeEach(() => {
@@ -34,7 +30,7 @@ describe('Tab navigation integration', () => {
   it('renders the tab bar with all four tabs', async () => {
     (globalThis.fetch as jest.Mock).mockReturnValue(new Promise(() => {}));
 
-    renderHome();
+    render(<Home />);
 
     expect(screen.getByRole('tab', { name: 'Conditions' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Forecast' })).toBeInTheDocument();
@@ -45,7 +41,7 @@ describe('Tab navigation integration', () => {
   it('shows the conditions tab by default', async () => {
     (globalThis.fetch as jest.Mock).mockReturnValue(new Promise(() => {}));
 
-    renderHome();
+    render(<Home />);
 
     expect(screen.getByRole('tab', { name: 'Conditions' })).toHaveAttribute(
       'aria-selected',
@@ -55,16 +51,7 @@ describe('Tab navigation integration', () => {
   });
 
   it('switches to the About tab when clicked', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-
-    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => mockObservations,
-    });
-
-    await act(async () => {
-      renderHome();
-    });
+    const user = await renderConditions();
 
     await user.click(screen.getByRole('tab', { name: 'About' }));
 
@@ -73,16 +60,7 @@ describe('Tab navigation integration', () => {
   });
 
   it('switches to the Custom tab when clicked', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-
-    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => mockObservations,
-    });
-
-    await act(async () => {
-      renderHome();
-    });
+    const user = await renderConditions();
 
     await user.click(screen.getByRole('tab', { name: 'Custom' }));
 
@@ -92,20 +70,7 @@ describe('Tab navigation integration', () => {
   });
 
   it('returns to conditions tab after navigating away', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-
-    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => mockObservations,
-    });
-
-    await act(async () => {
-      renderHome();
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('Station WPOW1')).toBeInTheDocument();
-    });
+    const user = await renderConditions();
 
     // Navigate to About
     await user.click(screen.getByRole('tab', { name: 'About' }));
@@ -117,24 +82,10 @@ describe('Tab navigation integration', () => {
   });
 
   it('applies custom station from Custom tab and returns to Conditions', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-
-    (globalThis.fetch as jest.Mock)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockObservations,
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ ...mockObservations, stationId: 'SISW1' }),
-      });
-
-    await act(async () => {
-      renderHome();
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('Station WPOW1')).toBeInTheDocument();
+    const user = await renderConditions();
+    (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ stationId: 'SISW1' }),
     });
 
     // Navigate to Custom tab
@@ -155,6 +106,8 @@ describe('Tab navigation integration', () => {
         'true'
       );
     });
+
+    expect(await screen.findByText('Station SISW1')).toBeInTheDocument();
 
     // Verify new fetch was made with custom station
     const fetchCalls = (globalThis.fetch as jest.Mock).mock.calls;

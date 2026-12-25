@@ -303,13 +303,10 @@ function StationForecast({ station }: { readonly station: string }) {
         </p>
       </header>
       {loading && (
-        <div className={feedback} role="status">
-          <span
-            className={spinner({ preview: true })}
-            aria-label="Loading forecast data"
-          />
-          Fetching forecast…
-        </div>
+        <output className={feedback}>
+          <span aria-hidden="true" className={spinner({ preview: true })} />
+          <span>Fetching forecast…</span>
+        </output>
       )}
       {error && !loading && (
         <div className={feedback} role="alert">
@@ -345,7 +342,10 @@ function StationForecast({ station }: { readonly station: string }) {
           {groupByDay(data.periods).map(([day, periods]) => (
             <section key={day}>
               <h3 className={label}>{day}</h3>
-              <ul role="list" aria-label={`Forecast for ${day}`}>
+              <ul
+                className={css({ listStyleType: 'disc' })}
+                aria-label={`Forecast for ${day}`}
+              >
                 {periods.map((period, i) => (
                   <ForecastRow
                     key={period.startTime}

@@ -311,10 +311,13 @@ export default function Home() {
               </div>
             </header>
             {loading && !data && (
-              <div className={feedback} role="status">
-                <span className={spinner({ preview: true })} />
-                Fetching conditions…
-              </div>
+              <output className={feedback}>
+                <span
+                  aria-hidden="true"
+                  className={spinner({ preview: true })}
+                />
+                <span>Fetching conditions…</span>
+              </output>
             )}
             {error && !data && (
               <div className={cx(card(), feedback)} role="alert">

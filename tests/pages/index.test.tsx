@@ -37,7 +37,9 @@ describe('Home page', () => {
 
     renderHome();
 
-    expect(screen.getByText('Fetching conditions…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Fetching conditions…'
+    );
   });
 
   it('renders weather data after a successful fetch', async () => {

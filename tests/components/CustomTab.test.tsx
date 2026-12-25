@@ -97,6 +97,8 @@ describe('CustomTab', () => {
 
     expect(screen.getByText('Finding Station IDs')).toBeInTheDocument();
     expect(screen.getByText(/NDBC station locator/)).toBeInTheDocument();
-    expect(screen.getByText(/tidesandcurrents.noaa.gov/)).toBeInTheDocument();
+    expect(
+      screen.getByText('tidesandcurrents.noaa.gov', { exact: false })
+    ).toBeInTheDocument();
   });
 });
