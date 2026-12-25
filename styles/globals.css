@@ -337,9 +337,18 @@ button:disabled {
 }
 .wind-comparison {
   margin-top: 1rem;
-  border-top: var(--instrument-rule);
-  padding-top: 1rem;
+  border: 1px solid var(--colors-warning);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
   font-size: var(--reading-small);
+}
+.wind-comparison[role='alert'] {
+  background: color-mix(
+    in srgb,
+    var(--colors-warning) 12%,
+    var(--colors-surface-200)
+  );
+  border-width: 2px;
 }
 .wind-comparison strong {
   color: var(--colors-warning);

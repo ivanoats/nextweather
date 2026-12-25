@@ -49,45 +49,49 @@ function formatShortHour(iso: string): string {
   return date.toLocaleTimeString([], { hour: 'numeric' });
 }
 
-/** Parse wind speed string like "10 mph" to a number */
-function parseWindSpeed(ws: string): number {
-  const windSpeedMatch = /(\d+)/.exec(ws);
-  return windSpeedMatch ? Number.parseInt(windSpeedMatch[1], 10) : 0;
+function windRange(value: string) {
+  if (/^calm$/i.test(value.trim())) return { low: 0, high: 0 };
+  const speeds = value.match(/\d+(?:\.\d+)?/g)?.map(Number);
+  if (!speeds?.length) return null;
+  return { low: Math.min(...speeds), high: Math.max(...speeds) };
 }
 
-/** Check if forecasted wind differs significantly from current conditions */
-function isWindDifferent(
-  forecastPeriod: ForecastPeriod | undefined,
-  currentConditions: CurrentConditions | undefined
-): { isDifferent: boolean; message: string } | null {
-  if (!forecastPeriod || currentConditions?.windSpeed == null) {
-    return null;
-  }
+function WindComparison({
+  forecast,
+  observed,
+}: Readonly<{
+  forecast?: string;
+  observed?: number;
+}>) {
+  if (!forecast || observed == null || !Number.isFinite(observed)) return null;
+  const range = windRange(forecast);
+  if (!range) return null;
 
-  const forecastSpeed = parseWindSpeed(forecastPeriod.windSpeed);
-  const currentSpeed = currentConditions.windSpeed;
-  const speedDiff = Math.abs(forecastSpeed - currentSpeed);
-  const SIGNIFICANT_DIFFERENCE = 5; // 5+ mph difference is significant
+  // Use the same whole mph as Conditions and compare to the nearest range edge.
+  const actual = Math.round(observed);
+  const difference = actual - Math.min(range.high, Math.max(range.low, actual));
+  if (difference === 0) return null;
+  const significant = Math.abs(difference) >= 5;
+  const direction = difference > 0 ? 'higher' : 'lower';
 
-  if (speedDiff >= SIGNIFICANT_DIFFERENCE) {
-    const direction = currentSpeed > forecastSpeed ? 'higher' : 'lower';
-    return {
-      isDifferent: true,
-      message: `Current wind is ${Math.round(currentSpeed)} mph, but forecast shows ${Math.round(forecastSpeed)} mph for this hour. Actual conditions are ${direction} than predicted.`,
-    };
-  }
-
-  return null;
+  return (
+    <div className="wind-comparison" role={significant ? 'alert' : 'status'}>
+      <strong>Actual conditions are {direction} than predicted</strong>
+      <p>
+        Measured {actual} mph. Forecast for this hour is {forecast}.
+      </p>
+    </div>
+  );
 }
 
 /** Plot the upper end when NWS reports a range, keeping the full text in the rows. */
 function WindSparkline({ periods }: Readonly<{ periods: ForecastPeriod[] }>) {
   const chartData = periods.map((p) => {
-    const speeds = p.windSpeed.match(/\d+(?:\.\d+)?/g);
+    const range = windRange(p.windSpeed);
     return {
       time: formatShortHour(p.startTime),
-      wind: speeds ? Math.max(...speeds.map(Number)) : null,
-      range: (speeds?.length ?? 0) > 1,
+      wind: range?.high ?? null,
+      range: range?.low !== range?.high,
       period: p,
     };
   });
@@ -312,10 +316,6 @@ function StationForecast({ station }: { readonly station: string }) {
     setRefreshCount((count) => count + 1);
   }
 
-  const windComparison = isWindDifferent(
-    data?.periods[0],
-    currentConditions ?? undefined
-  );
   return (
     <div className="forecast">
       <header className={row}>
@@ -355,12 +355,10 @@ function StationForecast({ station }: { readonly station: string }) {
               periods={data.periods}
               currentConditions={currentConditions ?? undefined}
             />
-            {windComparison?.isDifferent && (
-              <div role="alert" className="wind-comparison">
-                <strong>Wind conditions differ</strong>
-                <p>{windComparison.message}</p>
-              </div>
-            )}
+            <WindComparison
+              forecast={data.periods[0]?.windSpeed}
+              observed={currentConditions?.windSpeed}
+            />
             <WindSparkline periods={data.periods} />
           </div>
           {data.periods.length > 0 && (

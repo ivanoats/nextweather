@@ -314,6 +314,58 @@ describe('ForecastTab', () => {
     expect(await screen.findByText('10 mph')).toBeInTheDocument();
   });
 
+  it.each([
+    [19.685072, '15 mph', 'alert', 'higher'],
+    [10, '15-20 mph', 'alert', 'lower'],
+    [25, '15 to 20 mph', 'alert', 'higher'],
+    [14, '15 mph', 'status', 'lower'],
+    [1, 'Calm', 'status', 'higher'],
+  ] as const)(
+    'flags %s mph versus %s separately from the summary',
+    async (observed, forecast, role, direction) => {
+      mockWindComparison(observed, forecast);
+      await screen.findByText('Partly Cloudy');
+      const notice = screen.getByRole(role);
+      expect(notice).toHaveTextContent(
+        `Actual conditions are ${direction} than predicted`
+      );
+      expect(notice).toHaveTextContent(`Measured ${Math.round(observed)} mph`);
+      expect(notice).toHaveTextContent(forecast);
+      expect(notice.previousElementSibling).toHaveClass('forecast-summary');
+    }
+  );
+
+  it.each([
+    [15.2, '15 mph'],
+    [18, '15 to 20 mph'],
+    [20, '15-20 mph'],
+    [20, 'Unavailable'],
+    [undefined, '15 mph'],
+  ] as const)(
+    'avoids false warnings for %s mph versus %s',
+    async (observed, forecast) => {
+      mockWindComparison(observed, forecast);
+      await screen.findByText('Partly Cloudy');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    }
+  );
+
+  function mockWindComparison(observed: number | undefined, forecast: string) {
+    const periods = [{ ...mockFetchResponse.periods[0], windSpeed: forecast }];
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...mockFetchResponse, periods }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ windSpeed: observed }),
+      });
+    renderForecastTab();
+  }
+
   it('shows wind difference warning when current wind is 0 mph (calm) but forecast is significant', async () => {
     const calmConditions = {
       stationId: 'WPOW1',
