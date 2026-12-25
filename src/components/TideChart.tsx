@@ -14,12 +14,17 @@ const time = new Intl.DateTimeFormat('en-US', {
   timeZoneName: 'short',
 });
 
+function currentPhase(signedKnots: number) {
+  if (signedKnots === 0) return 'Slack';
+  return signedKnots > 0 ? 'Flooding' : 'Ebbing';
+}
+
 export function TideStatus({
   trend,
   current,
 }: Readonly<{
-  trend?: Observations['tideTrend'];
-  current?: Observations['westPointCurrent'];
+  trend?: NonNullable<Observations['tideTrend']>;
+  current?: NonNullable<Observations['westPointCurrent']>;
 }>) {
   if (!trend && !current) return null;
   const arrows = {
@@ -53,11 +58,7 @@ export function TideStatus({
       {current && (
         <div className="tidal-current">
           <strong>
-            {current.signedKnots === 0
-              ? 'Slack'
-              : current.signedKnots > 0
-                ? 'Flooding'
-                : 'Ebbing'}
+            {currentPhase(current.signedKnots)}
             {' · '}
             {Math.abs(current.signedKnots).toFixed(2)} kn
           </strong>

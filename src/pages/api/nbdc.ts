@@ -108,7 +108,12 @@ const parseNdbcObservations = (
 
 // NOAA PUG1515 bin 15 is 16 ft below the surface, west of West Point.
 // Positive major-axis velocities are flood, negative velocities are ebb.
-async function getWestPointCurrent() {
+async function getWestPointCurrent(
+  weatherStation: string,
+  tideStationId: string
+) {
+  if (weatherStation !== 'WPOW1' || tideStationId !== '9447130')
+    return undefined;
   const at = Math.floor(Date.now() / 60000) * 60000;
   const minute = new Date(at).toISOString().slice(0, 16).replace('T', ' ');
   const { data } = await axios.get<{
@@ -156,9 +161,10 @@ async function getCurrentTide(
   const age = Date.now() - at;
   if (at - earlier !== 12 * 60000 || age < 0 || age > 18 * 60000) return level;
   const change = Number(latest.v) - Number(previous.v);
+  if (change === 0) return { ...level, tideTrend: 'Steady' };
   return {
     ...level,
-    tideTrend: change === 0 ? 'Steady' : change > 0 ? 'Rising' : 'Falling',
+    tideTrend: change > 0 ? 'Rising' : 'Falling',
   };
 }
 
@@ -225,6 +231,13 @@ const setCorsHeaders = (res: NextApiResponse): void => {
   );
 };
 
+// Expire cached readings when the next tide becomes due.
+function observationTtl(nextTideAt?: number) {
+  if (!nextTideAt) return CACHE_TTL.NBDC;
+  const remaining = Math.floor((nextTideAt - Date.now()) / 1000);
+  return Math.max(0, Math.min(CACHE_TTL.NBDC, remaining));
+}
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<Observations | WeatherAPIerror>
@@ -271,9 +284,7 @@ export default async function handler(
       fetchWeatherData(weatherStation, ndbcUri),
       getCurrentTide(tideUri),
       getTidePredictions(tideStationId),
-      weatherStation === 'WPOW1' && tideStationId === '9447130'
-        ? getWestPointCurrent()
-        : undefined,
+      getWestPointCurrent(weatherStation, tideStationId),
     ]);
 
   const errors: unknown[] = [];
@@ -305,16 +316,7 @@ export default async function handler(
   setCorsHeaders(res);
 
   if (errors.length === 0) {
-    // Never cache the displayed pair beyond the first prediction.
-    const ttl = observations.nextTideAt
-      ? Math.max(
-          0,
-          Math.min(
-            CACHE_TTL.NBDC,
-            Math.floor((observations.nextTideAt - Date.now()) / 1000)
-          )
-        )
-      : CACHE_TTL.NBDC;
+    const ttl = observationTtl(observations.nextTideAt);
     if (ttl > 0) cache.set(cacheKey, observations, ttl);
     // Add cache miss header for debugging
     res.setHeader('X-Cache', 'MISS');
