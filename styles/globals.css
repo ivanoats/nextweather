@@ -61,12 +61,14 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
   gap: var(--instrument-gap);
 }
+.station-page section,
 .instruments section {
   padding: var(--instrument-pad);
   background: var(--colors-surface-200);
   border: var(--instrument-rule);
   border-radius: 0.75rem;
 }
+.station-page h2,
 .instruments h2 {
   font-size: 1.25rem;
   font-weight: 700;
@@ -126,6 +128,33 @@ button:disabled {
 .level dd {
   font-weight: 700;
   font-size: 1.25rem;
+}
+.tide-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: var(--instrument-rule);
+}
+.tide-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--colors-accent);
+  font-size: 1.25rem;
+}
+.tide-status p {
+  font-size: var(--reading-small);
+  color: var(--colors-ink-muted);
+}
+@media (min-width: 26rem) {
+  .tidal-current {
+    margin-left: auto;
+    text-align: right;
+  }
 }
 .tide-plot {
   position: relative;
@@ -296,10 +325,13 @@ button:disabled {
 }
 
 /* Forecast */
+.station-page header,
 .forecast header {
   margin-bottom: var(--instrument-gap);
 }
+.station-page h1,
 .forecast h1 {
+  font-variant-numeric: tabular-nums;
   font-size: 1.65rem;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -418,6 +450,7 @@ button:disabled {
   gap: 0.375rem;
 }
 @media (max-width: 54.99rem) {
+  .station-page,
   .forecast {
     max-width: 36rem;
     margin-inline: auto;
@@ -427,6 +460,7 @@ button:disabled {
   }
 }
 @media (max-width: 32rem) {
+  .station-page h1,
   .forecast h1 {
     font-size: 1.3rem;
   }
@@ -460,3 +494,105 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+/* Hallmark · About and Custom · pre-emit critique: P4 H5 E4 S5 R4 V4 · keep long station names legible on phones */
+.station-page header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.station-layout,
+.station-fields {
+  display: grid;
+  gap: var(--instrument-gap);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 55rem) {
+  .station-layout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .station-intro + .station-reference {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+.station-page p,
+.station-page dl {
+  line-height: 1.55;
+}
+.station-intro p + p,
+.station-creator p + p,
+.station-creator > div,
+.station-reference p {
+  margin-top: 0.75rem;
+}
+.station-reference dl,
+.station-creator p,
+.station-reference p {
+  font-size: var(--reading-small);
+}
+.station-reference dt,
+.station-reference p {
+  color: var(--colors-ink-muted);
+}
+.station-directory {
+  margin-top: 0.75rem;
+  border-top: var(--instrument-rule);
+}
+.station-reference dl > div {
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+  border-top: var(--instrument-rule);
+}
+.station-reference dl + h2 {
+  margin-top: 1.75rem;
+}
+.station-reference dd,
+.station-fields label {
+  font-weight: 650;
+}
+.current-schedule {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--reading-small);
+}
+.current-schedule,
+.station-page a {
+  color: var(--colors-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-weight: 600;
+}
+.station-creator img {
+  float: left;
+  width: min(38%, 10rem);
+  height: auto;
+  margin: 0 1rem 0.5rem 0;
+  border-radius: 0.5rem;
+}
+.station-creator > div {
+  display: flow-root;
+}
+.station-directory a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.station-directory p {
+  margin-top: 0;
+}
+.station-fields input,
+.station-fields button {
+  min-height: 48px;
+  width: 100%;
+}
+.station-fields input {
+  display: block;
+  margin-block: 0.375rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Hallmark · About and Custom · in-thread review · kept the photo uncropped and made directory headings the links */

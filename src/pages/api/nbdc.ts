@@ -20,6 +20,8 @@ export type Observations = {
   windGust?: number;
   airTemp?: number;
   currentTide?: string;
+  tideTrend?: 'Rising' | 'Falling' | 'Steady';
+  westPointCurrent?: { at: number; signedKnots: number };
   upcomingTides?: string[];
   tideEvents?: TideEvent[];
   nextTide?: string;
@@ -104,17 +106,67 @@ const parseNdbcObservations = (
   return observations;
 };
 
-const getCurrentTide = async (tideUri: string): Promise<string | undefined> => {
-  const tideResults = await axios.get<Tide>(tideUri);
-  const tide = tideResults.data;
-
-  if (tide.data && tide.data.length > 0) {
-    const currentTide = tide.data[tide.data.length - 1];
-    return currentTide.v;
+// NOAA PUG1515 bin 15 is 16 ft below the surface, west of West Point.
+// Positive major-axis velocities are flood, negative velocities are ebb.
+async function getWestPointCurrent(
+  weatherStation: string,
+  tideStationId: string
+) {
+  if (weatherStation !== 'WPOW1' || tideStationId !== '9447130')
+    return undefined;
+  const at = Math.floor(Date.now() / 60000) * 60000;
+  const minute = new Date(at).toISOString().slice(0, 16).replace('T', ' ');
+  const { data } = await axios.get<{
+    current_predictions?: {
+      cp?: { Time: string; Depth: string; Velocity_Major: number }[];
+    };
+  }>('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter', {
+    timeout: 2500,
+    params: {
+      product: 'currents_predictions',
+      station: 'PUG1515',
+      bin: 15,
+      begin_date: minute.replaceAll('-', ''),
+      range: 1,
+      interval: 6,
+      time_zone: 'gmt',
+      units: 'english',
+      format: 'json',
+      application: 'westpointwinddotcom',
+    },
+  });
+  const sample = data.current_predictions?.cp?.[0];
+  if (
+    sample?.Time === minute &&
+    sample.Depth === '16' &&
+    Number.isFinite(sample.Velocity_Major)
+  ) {
+    return { at, signedKnots: sample.Velocity_Major };
   }
+}
 
-  return undefined;
-};
+async function getCurrentTide(
+  tideUri: string
+): Promise<Pick<Observations, 'currentTide' | 'tideTrend'>> {
+  const { data } = await axios.get<Tide>(tideUri);
+  const latest = data.data?.at(-1);
+  if (!latest?.v?.trim() || !Number.isFinite(Number(latest.v))) return {};
+  const level = { currentTide: latest.v };
+  // Compare two six-minute intervals. Don't infer a trend across gaps or stale reports.
+  const previous = data.data.at(-3);
+  if (!previous?.v?.trim() || !Number.isFinite(Number(previous.v)))
+    return level;
+  const at = Date.parse(latest.t.replace(' ', 'T') + 'Z');
+  const earlier = Date.parse(previous.t.replace(' ', 'T') + 'Z');
+  const age = Date.now() - at;
+  if (at - earlier !== 12 * 60000 || age < 0 || age > 18 * 60000) return level;
+  const change = Number(latest.v) - Number(previous.v);
+  if (change === 0) return { ...level, tideTrend: 'Steady' };
+  return {
+    ...level,
+    tideTrend: change > 0 ? 'Rising' : 'Falling',
+  };
+}
 
 const tideTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -179,6 +231,13 @@ const setCorsHeaders = (res: NextApiResponse): void => {
   );
 };
 
+// Expire cached readings when the next tide becomes due.
+function observationTtl(nextTideAt?: number) {
+  if (!nextTideAt) return CACHE_TTL.NBDC;
+  const remaining = Math.floor((nextTideAt - Date.now()) / 1000);
+  return Math.max(0, Math.min(CACHE_TTL.NBDC, remaining));
+}
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<Observations | WeatherAPIerror>
@@ -217,14 +276,15 @@ export default async function handler(
   // NDBC switched from SOS protocol to direct text files
   // See: https://www.ndbc.noaa.gov/data/realtime2/
   const ndbcUri = `https://www.ndbc.noaa.gov/data/realtime2/${weatherStation}.txt`;
-  const tideUri = `https://tidesandcurrents.noaa.gov/api/datagetter?station=${tideStationId}&product=water_level&datum=mllw&time_zone=lst_ldt&units=english&format=json&date=latest&application=westpointwinddotcom`;
+  const tideUri = `https://tidesandcurrents.noaa.gov/api/datagetter?station=${tideStationId}&product=water_level&datum=mllw&time_zone=gmt&units=english&format=json&range=1&application=westpointwinddotcom`;
 
   // Run all API calls in parallel and collect results/errors
-  const [weatherResult, currentTideResult, nextTidesResult] =
+  const [weatherResult, currentTideResult, nextTidesResult, currentResult] =
     await Promise.allSettled([
       fetchWeatherData(weatherStation, ndbcUri),
       getCurrentTide(tideUri),
       getTidePredictions(tideStationId),
+      getWestPointCurrent(weatherStation, tideStationId),
     ]);
 
   const errors: unknown[] = [];
@@ -236,8 +296,13 @@ export default async function handler(
     errors.push(weatherResult.reason);
   }
 
+  // A missing current prediction must never hide the other readings.
+  if (currentResult.status === 'fulfilled' && currentResult.value) {
+    observations.westPointCurrent = currentResult.value;
+  }
+
   if (currentTideResult.status === 'fulfilled') {
-    observations.currentTide = currentTideResult.value;
+    Object.assign(observations, currentTideResult.value);
   } else {
     errors.push(currentTideResult.reason);
   }
@@ -251,16 +316,7 @@ export default async function handler(
   setCorsHeaders(res);
 
   if (errors.length === 0) {
-    // Never cache the displayed pair beyond the first prediction.
-    const ttl = observations.nextTideAt
-      ? Math.max(
-          0,
-          Math.min(
-            CACHE_TTL.NBDC,
-            Math.floor((observations.nextTideAt - Date.now()) / 1000)
-          )
-        )
-      : CACHE_TTL.NBDC;
+    const ttl = observationTtl(observations.nextTideAt);
     if (ttl > 0) cache.set(cacheKey, observations, ttl);
     // Add cache miss header for debugging
     res.setHeader('X-Cache', 'MISS');

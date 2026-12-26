@@ -34,6 +34,20 @@ describe('CustomTab', () => {
     expect(screen.getByLabelText('Tide Station ID')).toBeInTheDocument();
   });
 
+  it.each([
+    ['NDBC station locator', 'https://www.ndbc.noaa.gov/'],
+    [
+      'NOAA tide stations',
+      'https://tidesandcurrents.noaa.gov/tide_predictions.html',
+    ],
+  ])('opens %s separately so station edits stay in place', (name, url) => {
+    renderCustomTab();
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('shows default station values', () => {
     renderCustomTab();
 

@@ -7,7 +7,7 @@ import { useEffect, useState, useCallback, memo } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { card, button, spinner } from '../../styled-system/recipes';
 import { row, hint, feedback } from '../components/weatherStyles';
-import TideChart from '../components/TideChart';
+import TideChart, { TideStatus } from '../components/TideChart';
 import TabBar, { type TabId } from '../components/TabBar';
 
 function LoadingTab() {
@@ -238,10 +238,7 @@ export default function Home() {
 
       <main
         className={css({
-          maxWidth:
-            activeTab === 'conditions' || activeTab === 'forecast'
-              ? '64rem'
-              : '30rem',
+          maxWidth: '64rem',
           mx: 'auto',
           px: '4',
           pt: 'calc(env(safe-area-inset-top) + 1.5rem)',
@@ -351,12 +348,16 @@ export default function Home() {
                   <div className={row}>
                     <h2>Tides</h2>
                     <dl className="level">
-                      <dt>Current</dt>
+                      <dt>Level</dt>
                       <dd>
                         {data.currentTide ? `${data.currentTide} ft` : '—'}
                       </dd>
                     </dl>
                   </div>
+                  <TideStatus
+                    trend={data.tideTrend}
+                    current={data.westPointCurrent}
+                  />
                   {data.tideEvents?.length ? (
                     <TideChart events={data.tideEvents} />
                   ) : (
@@ -373,6 +374,16 @@ export default function Home() {
                         </div>
                       ))}
                     </dl>
+                  )}
+                  {station === 'WPOW1' && tideStation === '9447130' && (
+                    <a
+                      className="current-schedule"
+                      href="https://openwaters.io/currents/en/us/wa/west-point/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Slack water and peak currents on OpenWaters
+                    </a>
                   )}
                 </section>
               </div>

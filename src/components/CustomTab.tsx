@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { css, cx } from '../../styled-system/css';
-import { card, fieldInput, button } from '../../styled-system/recipes';
-import { stack, hint, label, heading } from './weatherStyles';
-import { motion } from 'framer-motion';
+import { fieldInput, button } from '../../styled-system/recipes';
+import { hint } from './weatherStyles';
 
 interface CustomTabProps {
   readonly initialStation?: string;
@@ -42,82 +40,79 @@ export default function CustomTab({
   }, [station, tideStation, onApply]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-      className={stack}
-    >
-      <section className={cx(card(), stack)}>
-        <div>
-          <h1 className={heading}>Custom Station</h1>
-          <p className={hint}>
-            Enter NOAA station IDs to monitor a different location.
-          </p>
-        </div>
-        <div>
-          <label htmlFor="weather" className={label}>
-            Weather Station ID
-          </label>
-          <input
-            id="weather"
-            className={fieldInput()}
-            value={station}
-            onChange={(e) => setStation(e.target.value)}
-            placeholder="e.g. WPOW1"
-            aria-label="Weather Station ID"
-            aria-describedby="weather-help"
-          />
-          <p id="weather-help" className={hint}>
-            NDBC station ID (e.g. WPOW1, SISW1, 46087)
-          </p>
-        </div>
-        <div>
-          <label htmlFor="tide" className={label}>
-            Tide Station ID
-          </label>
-          <input
-            id="tide"
-            className={fieldInput()}
-            value={tideStation}
-            onChange={(e) => setTideStation(e.target.value)}
-            placeholder="e.g. 9447130"
-            aria-label="Tide Station ID"
-            aria-describedby="tide-help"
-          />
-          <p id="tide-help" className={hint}>
-            NOAA tide station number (e.g. 9447130)
-          </p>
-        </div>
-      </section>
-      <button
-        className={button()}
-        onClick={handleApply}
-        aria-label="Apply station settings"
-      >
-        {saved ? '✓ Applied' : 'Apply & Switch to Conditions'}
-      </button>
-      <section
-        className={cx(
-          card(),
-          css({
-            display: 'grid',
-            gap: '2',
-            fontSize: 'bodySm',
-            lineHeight: 'bodySm',
-          })
-        )}
-      >
-        <h2 className={css({ fontWeight: 700 })}>Finding Station IDs</h2>
-        <p>
-          <strong>Weather stations:</strong> Visit the NDBC station locator at
-          ndbc.noaa.gov to find your nearest buoy or coastal station.
-        </p>
-        <p>
-          <strong>Tide stations:</strong> Find tide station IDs at
-          tidesandcurrents.noaa.gov under the station listings.
-        </p>
-      </section>
-    </motion.div>
+    <div className="station-page">
+      <header>
+        <h1>Custom Station</h1>
+      </header>
+      <div className="station-layout">
+        <section className="station-fields">
+          <p>Enter NOAA station IDs to monitor a different location.</p>
+          <div>
+            <label htmlFor="weather">Weather Station ID</label>
+            <input
+              id="weather"
+              className={fieldInput()}
+              value={station}
+              onChange={(e) => setStation(e.target.value)}
+              placeholder="e.g. WPOW1"
+              aria-label="Weather Station ID"
+              aria-describedby="weather-help"
+            />
+            <p id="weather-help" className={hint}>
+              NDBC station ID (e.g. WPOW1, SISW1, 46087)
+            </p>
+          </div>
+          <div>
+            <label htmlFor="tide">Tide Station ID</label>
+            <input
+              id="tide"
+              className={fieldInput()}
+              value={tideStation}
+              onChange={(e) => setTideStation(e.target.value)}
+              placeholder="e.g. 9447130"
+              aria-label="Tide Station ID"
+              aria-describedby="tide-help"
+            />
+            <p id="tide-help" className={hint}>
+              NOAA tide station number (e.g. 9447130)
+            </p>
+          </div>
+          <button
+            className={button()}
+            onClick={handleApply}
+            aria-label="Apply station settings"
+          >
+            {saved ? '✓ Applied' : 'Apply & Switch to Conditions'}
+          </button>
+        </section>
+        <section className="station-reference">
+          <h2>Finding Station IDs</h2>
+          <div className="station-directory">
+            <h3>
+              <a
+                href="https://www.ndbc.noaa.gov/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                NDBC station locator
+              </a>
+            </h3>
+            <p>Find your nearest buoy or coastal station at ndbc.noaa.gov.</p>
+          </div>
+          <div className="station-directory">
+            <h3>
+              <a
+                href="https://tidesandcurrents.noaa.gov/tide_predictions.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                NOAA tide stations
+              </a>
+            </h3>
+            <p>Find tide station IDs at tidesandcurrents.noaa.gov.</p>
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
